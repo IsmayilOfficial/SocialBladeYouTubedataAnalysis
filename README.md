@@ -175,6 +175,12 @@ The key is held in the browser page's React state and sent to the server only fo
 - This is a documented product heuristic, not an official YouTube metric, creator-quality rating, or growth prediction. Hidden interaction counts are treated as unavailable.
 
 
+## Thumbnail Studio
+- Preview the selected channel's existing public video thumbnails or upload a local image for a 16:9 preview.
+- Review a five-point mobile-first checklist covering focal point, small-screen readability, contrast, curiosity, and accuracy.
+- Keep creative notes and checklist progress saved locally in the current browser for the selected channel.
+- Uploaded images are preview-only; they are not sent to YouTube or uploaded to the channel. The checklist is a manual design aid, not automated image recognition or a CTR prediction.
+
 ## Smart Content Calendar
 - Add, edit, and delete content ideas or planned uploads with a date, format (long-form, Shorts, or Live), status, and private notes.
 - Browse a month grid, select a day, see its planned items, and review the next upcoming ideas and uploads.

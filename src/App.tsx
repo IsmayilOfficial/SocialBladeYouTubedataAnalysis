@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle, BarChart3, Copy, Trash2, CalendarDays, CheckCircle2, ExternalLink, Eye, EyeOff,
   KeyRound, LoaderCircle, MessageCircle, Moon, Search, ShieldCheck, Sun,
-  ThumbsUp, TrendingUp, Users, Video, Activity, Download, ChevronLeft, ChevronRight, Plus, Pencil, Save, X,
+  ThumbsUp, TrendingUp, Users, Video, Activity, Download, ChevronLeft, ChevronRight, Plus, Pencil, Save, X, Lightbulb,
 } from 'lucide-react';
 
 type RecentVideo = {
@@ -968,6 +968,7 @@ export default function App() {
           <p className="compare-disclaimer">Only checks description, custom URL, thumbnail, and country fields in the public channel response. Missing metadata may be intentional or unavailable; this panel does not assess branding, SEO, or audience performance.</p>
         </section>
 
+        <ThumbnailStudio key={channel.channelId} channel={channel} />
         <VideoTitleLab channelTitle={channel.title} />
         <VideoDescriptionLab />
         <ChannelMilestoneTracker key={channel.channelId} channel={channel} />
@@ -1151,3 +1152,84 @@ export default function App() {
     <footer className="footer"><span>CreatorIQ <i/> YOUTUBE ANALYTICS</span><span>POWERED BY YOUTUBE DATA API V3</span></footer>
   </div>;
 }
+
+
+
+const THUMBNAIL_CHECKLIST = [
+  'The main subject is clear at a glance',
+  'Text (if used) is readable on a small screen',
+  'Foreground and background have strong contrast',
+  'The image creates curiosity without misleading',
+  'The thumbnail matches the video title and content',
+];
+
+function ThumbnailStudio({ channel }: { channel: ChannelAnalytics }) {
+  const storageKey = 'creatoriq.thumbnailStudio.v1.' + channel.channelId;
+  const [activeVideoId, setActiveVideoId] = useState(channel.recentVideos[0]?.videoId ?? '');
+  const [checks, setChecks] = useState<boolean[]>(() => {
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      return saved ? (JSON.parse(saved) as { checks?: boolean[] }).checks ?? THUMBNAIL_CHECKLIST.map(() => false) : THUMBNAIL_CHECKLIST.map(() => false);
+    } catch { return THUMBNAIL_CHECKLIST.map(() => false); }
+  });
+  const [notes, setNotes] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      return saved ? (JSON.parse(saved) as { notes?: string }).notes ?? '' : '';
+    } catch { return ''; }
+  });
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewName, setPreviewName] = useState('');
+  const activeVideo = channel.recentVideos.find(video => video.videoId === activeVideoId) ?? channel.recentVideos[0] ?? null;
+  const score = checks.filter(Boolean).length;
+
+  useEffect(() => {
+    try { window.localStorage.setItem(storageKey, JSON.stringify({ checks, notes })); }
+    catch { /* Checklist remains usable for this session if storage is unavailable. */ }
+  }, [storageKey, checks, notes]);
+
+  useEffect(() => () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
+
+  const chooseFile = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    const nextUrl = URL.createObjectURL(file);
+    setPreviewUrl(nextUrl);
+    setPreviewName(file.name);
+    setChecks(THUMBNAIL_CHECKLIST.map(() => false));
+  };
+  const toggleCheck = (index: number) => setChecks(previous => previous.map((checked, itemIndex) => itemIndex === index ? !checked : checked));
+
+  return <section className="glass-panel thumbnail-studio-panel">
+    <div className="section-heading">
+      <div><span className="section-kicker">CREATIVE WORKSPACE</span><h3>Thumbnail Studio</h3><p className="muted-copy">Preview thumbnails and run a practical mobile-first design checklist.</p></div>
+      <span className="thumbnail-studio-score">{score}/5 <small>CHECKS</small></span>
+    </div>
+    <div className="thumbnail-studio-layout">
+      <div className="thumbnail-preview-column">
+        <div className="thumbnail-preview-frame">
+          {previewUrl || activeVideo?.thumbnail ? <img src={previewUrl ?? activeVideo?.thumbnail ?? ''} alt={previewUrl ? 'Uploaded thumbnail preview' : 'Selected video thumbnail preview'}/> : <div className="thumbnail-no-preview"><Video size={24}/><span>No thumbnail preview available</span></div>}
+          <span className="thumbnail-preview-ratio">16:9 PREVIEW</span>
+        </div>
+        <div className="thumbnail-upload-row">
+          <label className="thumbnail-upload-button"> <Plus size={14}/> Upload a thumbnail<input type="file" accept="image/*" onChange={chooseFile}/></label>
+          {previewUrl && <button type="button" onClick={() => { setPreviewUrl(null); setPreviewName(''); }}>Use video thumbnail</button>}
+        </div>
+        {previewName && <span className="thumbnail-file-name">{previewName}</span>}
+        {channel.recentVideos.length > 0 && <label className="thumbnail-video-select">Compare with a recent video<select value={activeVideo?.videoId ?? ''} onChange={event => { setActiveVideoId(event.target.value); setPreviewUrl(null); setPreviewName(''); setChecks(THUMBNAIL_CHECKLIST.map(() => false)); }}><option value="">Select a video</option>{channel.recentVideos.map(video => <option key={video.videoId} value={video.videoId}>{video.title}</option>)}</select></label>}
+        {activeVideo && <a className="thumbnail-video-link" href={activeVideo.url} target="_blank" rel="noreferrer">Open selected video <ExternalLink size={12}/></a>}
+      </div>
+      <div className="thumbnail-checklist-column">
+        <div className="thumbnail-checklist-heading"><div><span className="section-kicker">DESIGN REVIEW</span><strong>Thumbnail checklist</strong></div><span>{score === 5 ? 'All checks complete' : score + ' of 5 complete'}</span></div>
+        <div className="thumbnail-score-track"><span style={{ width: (score / 5 * 100) + '%' }}/></div>
+        {THUMBNAIL_CHECKLIST.map((item, index) => <label className="thumbnail-check-row" key={item}><input type="checkbox" checked={checks[index] ?? false} onChange={() => toggleCheck(index)}/><span>{item}</span><CheckCircle2 size={15}/></label>)}
+        <label className="thumbnail-notes-label">Creative notes<textarea rows={4} maxLength={700} value={notes} onChange={event => setNotes(event.target.value)} placeholder="Main subject, short text, color direction, emotional hook…"/></label>
+        <div className="thumbnail-studio-tip"><Lightbulb size={15}/><span>{score < 3 ? 'Start with one clear focal point and make sure the concept still reads when the image is very small.' : score < 5 ? 'Good progress. Check that the thumbnail and title make one clear promise together.' : 'Checklist complete. Preview it at phone size and confirm it accurately represents the video.'}</span></div>
+      </div>
+    </div>
+    <p className="compare-disclaimer">Uploaded images are previewed locally in this browser and are not sent to YouTube or uploaded to your channel. The checklist is a manual design aid, not automated image recognition, an official YouTube score, or a guarantee of click-through rate. Notes and checklist state are saved in this browser for the selected channel.</p>
+  </section>;
+}
+
