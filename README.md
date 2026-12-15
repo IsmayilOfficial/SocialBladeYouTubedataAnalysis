@@ -91,3 +91,10 @@ The key is held in the browser page's React state and sent to the server only fo
 - Shows repeated terms, frequency, and average views among matching uploads.
 - Terms must appear in at least two recent titles; common filler words are excluded.
 - This is a lightweight title-keyword exploration, not semantic topic classification, transcript analysis, or causal performance advice.
+
+
+## Publishing rhythm
+- Summarizes the median gap between consecutive dated uploads and the age of the latest upload.
+- Displays monthly upload counts for the last six calendar months and links to the five latest dated uploads.
+- Uses only the recent upload sample returned by YouTube (up to 25 videos); months with no returned uploads display zero and do not imply a complete archive.
+- The metrics describe observed publishing activity and are not a recommended or predicted upload schedule.
