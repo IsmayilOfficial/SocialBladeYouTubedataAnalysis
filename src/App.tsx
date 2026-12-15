@@ -311,6 +311,72 @@ function EngagementBreakdownAnalyzer({ channel }: { channel: ChannelAnalytics })
 
 
 
+
+function ChannelHealthScore({ channel, snapshots }: { channel: ChannelAnalytics; snapshots: ChannelSnapshot[] }) {
+  const scorecard = useMemo(() => {
+    const dated = channel.recentVideos
+      .filter(video => video.publishedAt && Number.isFinite(new Date(video.publishedAt).getTime()))
+      .map(video => new Date(video.publishedAt!).getTime())
+      .sort((a, b) => b - a);
+    const now = Date.now();
+    const ageDays = dated.length ? Math.max(0, (now - dated[0]) / 86400000) : null;
+    const activityScore = ageDays == null ? 0 : ageDays <= 30 ? 25 : ageDays <= 90 ? 19 : ageDays <= 180 ? 12 : 5;
+    const gaps = dated.slice(0, -1).map((date, index) => (date - dated[index + 1]) / 86400000).filter(gap => gap >= 0);
+    let consistencyScore = 0;
+    let consistencyDetail = 'Need at least two dated uploads to assess cadence.';
+    if (gaps.length >= 3) {
+      const sorted = [...gaps].sort((a, b) => a - b);
+      const medianGap = sorted.length % 2 ? sorted[Math.floor(sorted.length / 2)] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
+      const deviations = gaps.map(gap => Math.abs(gap - medianGap)).sort((a, b) => a - b);
+      const mad = deviations.length % 2 ? deviations[Math.floor(deviations.length / 2)] : (deviations[deviations.length / 2 - 1] + deviations[deviations.length / 2]) / 2;
+      const variability = medianGap > 0 ? mad / medianGap : mad === 0 ? 0 : 1;
+      consistencyScore = variability <= 0.35 ? 25 : variability <= 0.7 ? 20 : variability <= 1.2 ? 14 : 8;
+      consistencyDetail = 'Median gap ' + Math.round(medianGap) + ' days; cadence variation ' + Math.round(variability * 100) + '%.';
+    } else if (gaps.length) {
+      consistencyScore = 10;
+      consistencyDetail = 'Only ' + gaps.length + ' interval available; more dated uploads will improve this estimate.';
+    }
+    const profileFields = [Boolean(channel.description.trim()), Boolean(channel.customUrl?.trim()), Boolean(channel.thumbnail), Boolean(channel.country?.trim())];
+    const profileScore = profileFields.filter(Boolean).length * 5;
+    const interactionVisible = channel.recentVideos.filter(video => video.likes != null || video.comments != null).length;
+    const interactionCoverage = channel.recentVideos.length ? interactionVisible / channel.recentVideos.length : 0;
+    const engagementScore = interactionCoverage >= 0.8 ? 15 : interactionCoverage >= 0.5 ? 11 : interactionCoverage > 0 ? 6 : 0;
+    const historyScore = snapshots.length >= 6 ? 15 : snapshots.length >= 3 ? 10 : snapshots.length >= 2 ? 6 : snapshots.length === 1 ? 3 : 0;
+    const items = [
+      { label: 'Recent channel activity', score: activityScore, max: 25, detail: ageDays == null ? 'No recent upload dates available.' : ageDays < 1 ? 'Latest dated upload is less than a day old.' : 'Latest dated upload was ' + Math.floor(ageDays) + ' days ago.' },
+      { label: 'Publishing consistency', score: consistencyScore, max: 25, detail: consistencyDetail },
+      { label: 'Public profile completeness', score: profileScore, max: 20, detail: profileFields.filter(Boolean).length + ' of 4 public profile fields are available.' },
+      { label: 'Engagement data visibility', score: engagementScore, max: 15, detail: interactionVisible + ' of ' + channel.recentVideos.length + ' sampled videos expose likes or comments.' },
+      { label: 'Historical tracking', score: historyScore, max: 15, detail: snapshots.length + ' saved channel snapshots recorded in this browser.' },
+    ];
+    const total = items.reduce((sum, item) => sum + item.score, 0);
+    const label = total >= 80 ? 'Strong data readiness' : total >= 60 ? 'Good foundation' : total >= 40 ? 'Room to improve' : 'Limited public signals';
+    return { total, label, items };
+  }, [channel, snapshots]);
+  const nextStep = [...scorecard.items].sort((a, b) => (b.max - b.score) - (a.max - a.score))[0];
+  return <section className="glass-panel health-score-panel">
+    <div className="section-heading">
+      <div><span className="section-kicker">08 / CHANNEL OVERVIEW</span><h3>Channel Health Score</h3><p className="muted-copy">A transparent readiness snapshot from public channel data and locally saved history.</p></div>
+      <span className="section-note">CREATORIQ INDICATOR</span>
+    </div>
+    <div className="health-score-layout">
+      <div className="health-score-orb" style={{ '--health-progress': scorecard.total * 3.6 + 'deg' } as React.CSSProperties}>
+        <div><strong>{scorecard.total}</strong><span>out of 100</span></div>
+      </div>
+      <div className="health-score-overview"><span className="health-score-label">{scorecard.label}</span><h4>Public channel readiness</h4><p>This score measures how complete and analyzable the available public signals are. It is not a rating of creator quality, audience satisfaction, or future growth.</p><div className="health-score-next"><span>Biggest improvement opportunity</span><strong>{nextStep.label}</strong><small>{nextStep.max - nextStep.score} possible points from this category</small></div></div>
+    </div>
+    <div className="health-score-breakdown">
+      {scorecard.items.map(item => <article key={item.label}>
+        <div className="health-score-item-heading"><strong>{item.label}</strong><b>{item.score}<span> / {item.max}</span></b></div>
+        <div className="health-score-track"><span style={{ width: (item.score / item.max * 100) + '%' }}/></div>
+        <p>{item.detail}</p>
+      </article>)}
+    </div>
+    <p className="compare-disclaimer">Scoring uses only available public channel metadata, recent upload dates, visible interaction counts, and snapshots saved in this browser. Hidden likes/comments are treated as unavailable—not zero performance. Cadence is estimated from the limited recent upload sample. This is a CreatorIQ heuristic, not an official YouTube metric or recommendation.</p>
+  </section>;
+}
+
+
 function ContentStrategyAnalyzer({ channel }: { channel: ChannelAnalytics }) {
   const analysis = useMemo(() => {
     const stopWords = new Set([
@@ -775,6 +841,7 @@ export default function App() {
           <p className="compare-disclaimer">Exploratory keyword patterns from video titles only. They do not analyze video transcripts, thumbnails, audience intent, or semantic topic meaning. A repeated word is not proof that a topic caused higher views.</p>
         </section>
 
+        <ChannelHealthScore channel={channel} snapshots={channelHistory} />
         <ContentStrategyAnalyzer channel={channel} />
 
         <section className="glass-panel rhythm-panel">
