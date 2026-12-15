@@ -201,6 +201,65 @@ function VideoDescriptionLab() {
   </section>;
 }
 
+
+
+type ChannelGoals = { subscribers: string; views: string; videos: string };
+function ChannelMilestoneTracker({ channel }: { channel: ChannelAnalytics }) {
+  const storageKey = `creatoriq.channelGoals.${channel.channelId}`;
+  const [goals, setGoals] = useState<ChannelGoals>(() => {
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      if (saved) return { subscribers: '', views: '', videos: '', ...(JSON.parse(saved) as Partial<ChannelGoals>) };
+    } catch { /* Goals remain editable for this session if storage is unavailable. */ }
+    return { subscribers: '', views: '', videos: '' };
+  });
+
+  useEffect(() => {
+    try { window.localStorage.setItem(storageKey, JSON.stringify(goals)); }
+    catch { /* Storage restrictions must not block goal tracking. */ }
+  }, [storageKey, goals]);
+
+  const metrics = [
+    { key: 'subscribers' as const, label: 'Subscribers', current: channel.subscribers, icon: Users, available: channel.subscribers != null },
+    { key: 'views' as const, label: 'Total channel views', current: channel.views, icon: Eye, available: true },
+    { key: 'videos' as const, label: 'Published videos', current: channel.videos, icon: Video, available: true },
+  ];
+
+  function updateGoal(key: keyof ChannelGoals, value: string) {
+    setGoals(previous => ({ ...previous, [key]: value.replace(/[^0-9]/g, '').slice(0, 16) }));
+  }
+
+  return <section className="glass-panel milestone-panel">
+    <div className="section-heading">
+      <div><span className="section-kicker">05 / CHANNEL GROWTH</span><h3>Channel Milestone Tracker</h3><p className="muted-copy">Set your own targets and track progress against the latest public channel totals.</p></div>
+      <span className="section-note">PERSONAL GOALS</span>
+    </div>
+    <div className="milestone-grid">
+      {metrics.map(metric => {
+        const target = Number(goals[metric.key]);
+        const hasGoal = goals[metric.key].trim() !== '' && Number.isSafeInteger(target) && target > 0;
+        const current = metric.current ?? 0;
+        const progress = hasGoal && metric.available ? Math.min(100, (current / target) * 100) : 0;
+        const remaining = hasGoal && metric.available ? Math.max(0, target - current) : null;
+        const achieved = hasGoal && metric.available && current >= target;
+        const Icon = metric.icon;
+        return <article className="milestone-card" key={metric.key}>
+          <div className="milestone-card-heading"><span className="milestone-icon"><Icon size={16}/></span><strong>{metric.label}</strong></div>
+          <div className="milestone-current"><span>Current</span><strong>{metric.available ? formatNumber(metric.current) : 'Hidden by channel'}</strong></div>
+          <label className="milestone-input-label" htmlFor={`milestone-${metric.key}`}>Your target</label>
+          <input id={`milestone-${metric.key}`} className="milestone-input" type="number" min="1" max="9007199254740991" step="1" inputMode="numeric" value={goals[metric.key]} onChange={event => updateGoal(metric.key, event.target.value)} placeholder="Enter a goal" />
+          {hasGoal && metric.available ? <>
+            <div className="milestone-progress-meta"><span>{formatNumber(current)} of {formatNumber(target)}</span><strong>{progress.toFixed(1)}%</strong></div>
+            <div className="milestone-progress-track"><span style={{ width: `${progress}%` }}/></div>
+            <p className={achieved ? 'milestone-status is-achieved' : 'milestone-status'}>{achieved ? 'Milestone reached!' : `${formatNumber(remaining)} to go`}</p>
+          </> : <p className="milestone-status">{!metric.available ? 'Subscriber count is not public for this channel.' : 'Add a target to see your progress.'}</p>}
+        </article>;
+      })}
+    </div>
+    <div className="milestone-footer"><p className="compare-disclaimer">Goals are private to this browser and saved separately for each channel. Progress uses the latest public totals returned by YouTube; it does not estimate growth speed or predict when a goal will be reached.</p><button type="button" className="export-button" onClick={() => setGoals({ subscribers: '', views: '', videos: '' })} disabled={!goals.subscribers && !goals.views && !goals.videos}><Trash2 size={13}/> Clear goals</button></div>
+  </section>;
+}
+
 export default function App() {
   const [apiKey, setApiKey] = useState('');
   const [showApiKey, setShowApiKey] = useState(false);
@@ -563,6 +622,7 @@ export default function App() {
 
         <VideoTitleLab channelTitle={channel.title} />
         <VideoDescriptionLab />
+        <ChannelMilestoneTracker key={channel.channelId} channel={channel} />
 
         <section className="glass-panel signals-panel">
           <div className="section-heading"><div><span className="section-kicker">02 / PERFORMANCE DIAGNOSTICS</span><h3>Channel performance signals</h3></div><span className="section-note">DATA-DRIVEN OBSERVATIONS</span></div>
