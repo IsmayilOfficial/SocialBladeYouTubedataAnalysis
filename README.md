@@ -214,3 +214,10 @@ The key is held in the browser page's React state and sent to the server only fo
 - Compares each group's median public lifetime views with the median across the full returned recent-video sample, showing the group size and suppressing comparisons for groups with fewer than two videos.
 - Uses only titles and public view counts already loaded by the app; it makes no additional YouTube API requests.
 - Results are descriptive observations, not evidence that a title structure causes more views. They are not adjusted for video age, topic, format, impressions, or promotion, and the sample is limited to up to 25 recent uploads.
+
+
+## Observed Video Growth
+- Saves public view, like, and comment counters for each recent video after successful channel and competitor lookups, using a separate browser-local history store.
+- Compares the two latest observations for each video and reports the actual elapsed interval, view-count difference, and average views per day over that observed interval when available.
+- Keeps up to 50 observations per video in the current browser and offers a CSV export of saved video observations.
+- The tracker starts when CreatorIQ first captures a video; it cannot reconstruct prior daily counts, private YouTube Analytics, or changes while no snapshots are being collected. It only tracks videos returned in the recent-upload sample.
