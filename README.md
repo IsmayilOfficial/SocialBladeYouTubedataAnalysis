@@ -8,6 +8,7 @@ CreatorIQ is a focused YouTube channel analytics dashboard powered exclusively b
 - Channel overview: subscribers (when public), lifetime views, video count, average lifetime views per upload, country, channel creation date, and channel metadata.
 - Recent video performance for up to the latest 10 uploads: views, likes, comments, average views, average likes, average comments, and recent engagement rate.
 - Relative views comparison for recent uploads.
+- Competitor intelligence: compare 2–5 public channels by subscriber count, lifetime views, video count, average views across up to 10 recent uploads, recent engagement, and latest upload date.
 - Responsive, premium dashboard UI.
 
 ## Run locally
@@ -50,3 +51,9 @@ The key is held in the browser page's React state and sent to the server only fo
 - The browser and server safely handle empty or non-JSON responses instead of calling `response.json()` blindly.
 - Lookup errors show actionable messages for HTTP failures, empty responses, invalid upstream payloads, and timeouts.
 - The interface uses a responsive frosted-glass layout with Dark and Light appearance modes.
+
+## Competitor comparison
+- Enter 2–5 channel references separated by commas or new lines in the Competitor Intelligence section.
+- Exact `@handles` and channel IDs are preferred; channel-name search uses additional YouTube API quota.
+- Requests are processed sequentially to avoid sending a burst of API requests.
+- The comparison is a current snapshot. It does not claim subscriber growth rates because YouTube Data API v3 does not provide historical daily channel totals. Historical growth comparisons will require CreatorIQ to collect and retain snapshots over time.
