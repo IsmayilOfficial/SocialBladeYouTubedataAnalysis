@@ -226,12 +226,12 @@ async function startServer() {
     }
 
     const input = reference.trim();
-    const channelIdPattern = /^UC[\\w-]{20,}$/;
+    const channelIdPattern = /^UC[\w-]{20,}$/;
     let lookup: { kind: 'id' | 'handle' | 'search'; value: string };
     try {
       if (input.startsWith('@')) {
         lookup = { kind: 'handle', value: input.slice(1) };
-      } else if (input.includes('://') || /^(www\\.)?(m\\.)?youtube\\.com\\//i.test(input)) {
+      } else if (input.includes('://') || /^(www\.)?(m\.)?youtube\.com\//i.test(input)) {
         const candidate = input.includes('://') ? input : `https://${input}`;
         const parsed = new URL(candidate);
         const allowedHosts = ['youtube.com', 'www.youtube.com', 'm.youtube.com'];
