@@ -134,3 +134,11 @@ The key is held in the browser page's React state and sent to the server only fo
 - Checks the 100-character title limit, word count, hashtag count, and repeated punctuation patterns.
 - The title is analyzed locally in the browser and does not trigger an API request or change a published video.
 - The preview is illustrative. These drafting checks are not ranking factors, SEO guarantees, or predictions of views.
+
+
+## Video Description Lab
+- Includes a multiline description editor with a live character counter using YouTube's 5,000-character description limit.
+- Counts words, paragraphs, links, and hashtags, and checks for basic paragraph structure and common call-to-action wording.
+- Saves the draft in the current browser's local storage so it remains available after a reload on that browser.
+- Copy and clear controls operate locally. Draft text is not sent to the CreatorIQ server or YouTube and does not modify published videos.
+- These are lightweight writing aids, not SEO scores, ranking signals, or predictions of views.
