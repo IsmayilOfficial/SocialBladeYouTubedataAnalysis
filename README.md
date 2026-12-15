@@ -207,3 +207,10 @@ The key is held in the browser page's React state and sent to the server only fo
 - Shows whether the public subscriber count is available and how many optional public profile fields are populated.
 - Displays the number of channel-history snapshots saved locally in the current browser.
 - Missing or restricted fields are identified as unavailable, not treated as zero. Coverage describes the returned sample and does not imply access to private YouTube Analytics.
+
+
+## Title Pattern Analyzer
+- Groups the latest returned uploads into mutually exclusive title-structure categories: question marks, numbers, brackets/parentheses, colon/dash, and no detected marker.
+- Compares each group's median public lifetime views with the median across the full returned recent-video sample, showing the group size and suppressing comparisons for groups with fewer than two videos.
+- Uses only titles and public view counts already loaded by the app; it makes no additional YouTube API requests.
+- Results are descriptive observations, not evidence that a title structure causes more views. They are not adjusted for video age, topic, format, impressions, or promotion, and the sample is limited to up to 25 recent uploads.

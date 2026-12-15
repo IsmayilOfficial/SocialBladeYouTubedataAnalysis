@@ -743,6 +743,57 @@ function VideoIdeaGenerator({ channel }: { channel: ChannelAnalytics }) {
 
 
 
+function TitlePatternAnalyzer({ channel }: { channel: ChannelAnalytics }) {
+  const analysis = useMemo(() => {
+    const groups = [
+      { key: 'question', label: 'Question-led', detail: 'Titles that contain a question mark', test: (title: string) => /\?/.test(title) },
+      { key: 'number', label: 'Number-led', detail: 'Titles that contain a number', test: (title: string) => /\d/.test(title) },
+      { key: 'bracket', label: 'Bracketed', detail: 'Titles using brackets or parentheses', test: (title: string) => /[\[\]()]/.test(title) },
+      { key: 'colon', label: 'Colon or dash', detail: 'Titles structured with a colon or dash', test: (title: string) => /[:—–-]/.test(title) },
+      { key: 'plain', label: 'No marker detected', detail: 'Titles without the patterns above', test: (title: string) => !(/[?]/.test(title) || /\d/.test(title) || /[\[\]()]/.test(title) || /[:—–-]/.test(title)) },
+    ];
+    const rows = groups.map(group => {
+      const videos = channel.recentVideos.filter(video => group.test(video.title));
+      const views = videos.map(video => video.views).sort((a, b) => a - b);
+      const middle = Math.floor(views.length / 2);
+      const medianViews = views.length
+        ? (views.length % 2 ? views[middle] : (views[middle - 1] + views[middle]) / 2)
+        : null;
+      return { ...group, count: videos.length, medianViews };
+    });
+    const allViews = channel.recentVideos.map(video => video.views).sort((a, b) => a - b);
+    const middle = Math.floor(allViews.length / 2);
+    const sampleMedian = allViews.length
+      ? (allViews.length % 2 ? allViews[middle] : (allViews[middle - 1] + allViews[middle]) / 2)
+      : null;
+    return { rows, sampleMedian, total: channel.recentVideos.length };
+  }, [channel.recentVideos]);
+
+  return <section className="glass-panel title-pattern-panel">
+    <div className="section-heading">
+      <div><span className="section-kicker">CONTENT INTELLIGENCE / TITLE STRUCTURE</span><h3>Title Pattern Analyzer</h3><p className="muted-copy">Explore how common title structures compare within this channel's recent upload sample.</p></div>
+      <span className="section-note">{analysis.total} VIDEOS SAMPLED</span>
+    </div>
+    {analysis.total ? <div className="title-pattern-grid">
+      {analysis.rows.map(row => {
+        const difference = row.count >= 2 && row.medianViews != null && analysis.sampleMedian != null && analysis.sampleMedian > 0
+          ? ((row.medianViews / analysis.sampleMedian) - 1) * 100
+          : null;
+        return <article className="title-pattern-card" key={row.key}>
+          <div className="title-pattern-card-top"><strong>{row.label}</strong><span>{row.count} {row.count === 1 ? 'video' : 'videos'}</span></div>
+          <p>{row.detail}</p>
+          <div className="title-pattern-metric"><span>Median views</span><strong>{row.medianViews == null ? '—' : formatNumber(row.medianViews)}</strong></div>
+          {difference == null
+            ? <small className="title-pattern-note">Need at least two videos and a non-zero sample median for comparison.</small>
+            : <small className={difference >= 0 ? 'title-pattern-delta is-positive' : 'title-pattern-delta is-negative'}>{difference >= 0 ? '+' : ''}{difference.toFixed(1)}% vs. recent sample median</small>}
+        </article>;
+      })}
+    </div> : <div className="history-empty"><Activity size={22}/><strong>No recent titles are available.</strong><span>Load a channel with public recent uploads to analyze title structure.</span></div>}
+    <p className="compare-disclaimer">Each video is assigned to one structural group using a simple rule priority: question mark, number, brackets, colon/dash, then no marker. Groups with fewer than two videos are shown but not compared. These are descriptive lifetime-view medians from up to 25 recent uploads—not evidence that a title pattern causes more views, and not adjusted for video age, topic, format, impressions, or promotion.</p>
+  </section>;
+}
+
+
 function DataCoveragePanel({ channel, snapshots }: { channel: ChannelAnalytics; snapshots: ChannelSnapshot[] }) {
   const coverage = useMemo(() => {
     const videos = channel.recentVideos;
@@ -1205,6 +1256,7 @@ export default function App() {
         <ChannelHealthScore channel={channel} snapshots={channelHistory} />
         <DataCoveragePanel channel={channel} snapshots={channelHistory} />
         <ContentStrategyAnalyzer channel={channel} />
+        <TitlePatternAnalyzer channel={channel} />
         <VideoIdeaGenerator channel={channel} />
         <SmartContentCalendar />
 
