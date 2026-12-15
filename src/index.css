@@ -331,6 +331,33 @@ a.engagement-breakdown-row:hover{background:rgba(130,145,255,.07)}
 @media(max-width:700px){.health-score-panel{padding:20px 16px}.health-score-layout{grid-template-columns:1fr;justify-items:center;text-align:center}.health-score-overview>p{margin-inline:auto}.health-score-next{justify-items:center}.health-score-breakdown{grid-template-columns:1fr}}
 
 
+/* Thumbnail Studio */
+.thumbnail-studio-panel{padding:25px 27px;background:linear-gradient(125deg,rgba(38,54,77,.42),rgba(53,48,88,.34))}
+.theme-light .thumbnail-studio-panel{background:linear-gradient(125deg,rgba(255,255,255,.94),rgba(237,240,255,.86))}
+.thumbnail-studio-score{display:grid;justify-items:center;gap:2px;min-width:56px;padding:8px;border:1px solid var(--line);border-radius:11px;background:var(--glass);font-size:17px;font-weight:850;color:var(--accent)}
+.thumbnail-studio-score small{font-size:7px;letter-spacing:.08em;color:var(--muted)}
+.thumbnail-studio-layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:17px;margin-top:18px}
+.thumbnail-preview-column,.thumbnail-checklist-column{display:flex;flex-direction:column;min-width:0;gap:12px}
+.thumbnail-preview-frame{position:relative;display:grid;place-items:center;overflow:hidden;aspect-ratio:16/9;border:1px solid var(--line);border-radius:13px;background:rgba(10,15,30,.45)}
+.thumbnail-preview-frame img{width:100%;height:100%;object-fit:contain}
+.thumbnail-preview-ratio{position:absolute;right:9px;bottom:9px;padding:5px 7px;border:1px solid rgba(255,255,255,.2);border-radius:6px;background:rgba(0,0,0,.58);color:#fff;font-size:8px;font-weight:800}
+.thumbnail-no-preview{display:grid;justify-items:center;gap:8px;color:var(--muted);font-size:10px}
+.thumbnail-upload-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.thumbnail-upload-button,.thumbnail-upload-row>button{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--glass);color:var(--text);font-size:9px;font-weight:750}
+.thumbnail-upload-button input{display:none}
+.thumbnail-file-name{overflow:hidden;color:var(--muted);font-size:8px;text-overflow:ellipsis;white-space:nowrap}
+.thumbnail-video-select,.thumbnail-notes-label{display:grid;gap:6px;color:var(--muted);font-size:9px;font-weight:750}
+.thumbnail-video-select select,.thumbnail-notes-label textarea{width:100%;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:var(--input);color:var(--text);font:inherit;font-size:10px}
+.thumbnail-video-link{display:inline-flex;align-items:center;gap:5px;color:var(--accent);font-size:9px;text-decoration:none}
+.thumbnail-checklist-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.thumbnail-checklist-heading>div{display:grid;gap:4px}.thumbnail-checklist-heading strong{font-size:12px}.thumbnail-checklist-heading>span{color:var(--muted);font-size:8px}
+.thumbnail-score-track{height:5px;overflow:hidden;border-radius:10px;background:var(--line)}.thumbnail-score-track span{display:block;height:100%;border-radius:10px;background:linear-gradient(90deg,#6e8af5,#5acba5);transition:width .2s ease}
+.thumbnail-check-row{display:flex;align-items:center;gap:9px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--glass);color:var(--text);font-size:9px;line-height:1.4}
+.thumbnail-check-row input{accent-color:var(--accent);flex-shrink:0}.thumbnail-check-row span{flex:1}.thumbnail-check-row svg{color:#58c99b;opacity:.3}.thumbnail-check-row:has(input:checked) svg{opacity:1}
+.thumbnail-studio-tip{display:flex;align-items:flex-start;gap:8px;padding:10px;border:1px solid var(--line);border-radius:9px;background:rgba(130,145,255,.07);color:var(--muted);font-size:9px;line-height:1.5}
+.thumbnail-studio-tip svg{flex-shrink:0;color:var(--accent)}
+@media(max-width:850px){.thumbnail-studio-layout{grid-template-columns:1fr}}
+@media(max-width:600px){.thumbnail-studio-panel{padding:20px 15px}.thumbnail-checklist-heading{align-items:flex-start;flex-direction:column}}
 /* Smart Content Calendar */
 .smart-calendar-panel{padding:25px 27px;background:linear-gradient(125deg,rgba(29,54,76,.48),rgba(47,43,83,.38))}
 .theme-light .smart-calendar-panel{background:linear-gradient(125deg,rgba(255,255,255,.9),rgba(236,240,255,.82))}
