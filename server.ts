@@ -231,7 +231,7 @@ async function startServer() {
     try {
       if (input.startsWith('@')) {
         lookup = { kind: 'handle', value: input.slice(1) };
-      } else if (input.includes('://') || /^(www\.)?(m\.)?youtube\.com\//i.test(input)) {
+      } else if (input.includes('://') || ['youtube.com/', 'www.youtube.com/', 'm.youtube.com/'].some((prefix) => input.toLowerCase().startsWith(prefix))) {
         const candidate = input.includes('://') ? input : `https://${input}`;
         const parsed = new URL(candidate);
         const allowedHosts = ['youtube.com', 'www.youtube.com', 'm.youtube.com'];
@@ -283,7 +283,7 @@ async function startServer() {
         if (!foundId) return res.status(404).json({ error: `No YouTube channel found for "${lookup.value}". Try its exact @handle or channel URL.` });
         channelLookup = { kind: 'id', value: foundId };
       }
-      const params = channelLookup.kind === 'handle'
+      const params: Record<string, string> = channelLookup.kind === 'handle'
         ? { part: 'snippet,statistics', forHandle: channelLookup.value }
         : { part: 'snippet,statistics', id: channelLookup.value };
       const result = await apiRequest('channels', params);
