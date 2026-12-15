@@ -50,13 +50,13 @@ function parseChannelReference(reference: string):
   | { kind: 'id' | 'handle' | 'search'; value: string }
   | { error: string } {
   const input = reference.trim();
-  const channelIdPattern = /^UC[\\w-]{22}$/;
+  const channelIdPattern = /^UC[\w-]{22}$/;
 
   if (!input) return { error: 'Enter a channel name, @handle, channel ID, or YouTube URL.' };
   if (input.startsWith('@')) return { kind: 'handle', value: input.slice(1) };
   if (channelIdPattern.test(input)) return { kind: 'id', value: input };
 
-  if (/^(https?:\\/\\/)?(www\\.|m\\.)?youtube\\.com\\//i.test(input)) {
+  if (/^(https?:\/\/)?(www\.|m\.)?youtube\.com\//i.test(input)) {
     try {
       const parsed = new URL(input.includes('://') ? input : `https://${input}`);
       const allowedHosts = ['youtube.com', 'www.youtube.com', 'm.youtube.com'];
