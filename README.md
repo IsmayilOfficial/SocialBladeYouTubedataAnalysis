@@ -79,6 +79,13 @@ The key is held in the browser page's React state and sent to the server only fo
 - Use **Export JSON** to download the complete structured channel response together with the saved snapshot history and export timestamp.
 - Exports are generated locally in the browser. They do not include the API key.
 
+## Channel Profile Checklist
+- Reviews four public channel metadata fields returned by YouTube: description, custom URL, thumbnail, and country.
+- Shows whether each field is available and the public description character count when present.
+- The availability count is a metadata checklist only. It is not an SEO score, brand-quality assessment, or prediction of channel performance.
+- A missing field may be intentionally omitted by the channel owner or unavailable in the public response.
+
+
 ## Channel performance signals
 - Compares average views across the latest returned uploads with the channel's lifetime views-per-upload baseline.
 - Reports the observed public engagement ratio when required metrics are available.

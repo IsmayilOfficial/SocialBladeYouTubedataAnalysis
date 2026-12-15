@@ -190,6 +190,14 @@ export default function App() {
   const comparedViewsTotal = comparedVideos.reduce((sum, video) => sum + video.views, 0);
   const bestComparedVideo = comparedVideos.length ? [...comparedVideos].sort((a, b) => b.views - a.views)[0] : null;
 
+  const profileChecks = channel ? [
+    { label: 'Channel description', available: Boolean(channel.description.trim()), detail: channel.description.trim() ? `${channel.description.trim().length.toLocaleString()} characters published` : 'No public description returned' },
+    { label: 'Custom channel URL', available: Boolean(channel.customUrl?.trim()), detail: channel.customUrl?.trim() || 'No custom URL returned' },
+    { label: 'Channel thumbnail', available: Boolean(channel.thumbnail), detail: channel.thumbnail ? 'Public channel image available' : 'No thumbnail returned' },
+    { label: 'Country metadata', available: Boolean(channel.country?.trim()), detail: channel.country?.trim() || 'Country not provided' },
+  ] : [];
+  const profileCheckCount = profileChecks.filter(check => check.available).length;
+
   const topicPatterns = useMemo(() => {
     if (!channel) return [];
     const stopWords = new Set(['about','after','again','also','been','before','being','best','could','from','have','here','into','just','more','most','over','some','than','that','their','there','these','they','this','those','through','under','very','what','when','where','which','while','with','would','your','you','the','and','for','are','was','were','will','how','why','who','what','not','but','out','all','new','one','our','its','get','has','his','her','she','him','can','day','video','videos']);
@@ -439,6 +447,22 @@ export default function App() {
             <MetricCard label="Videos published" value={formatNumber(channel.videos)} detail="Total public uploads" icon={Video}/>
             <MetricCard label="Average views / video" value={formatNumber(channel.averageViewsPerVideo)} detail="Lifetime views ÷ uploads" icon={TrendingUp}/>
           </div>
+        </section>
+
+        <section className="glass-panel profile-audit-panel">
+          <div className="section-heading"><div><span className="section-kicker">02 / CHANNEL IDENTITY</span><h3>Channel Profile Checklist</h3><p className="muted-copy">A quick review of the public profile fields returned by YouTube.</p></div><span className="section-note">METADATA CHECK</span></div>
+          <div className="profile-audit-score">
+            <strong>{profileCheckCount}<span> / {profileChecks.length}</span></strong>
+            <div><b>Profile fields available</b><small>This is a metadata checklist, not an SEO or channel-quality score.</small></div>
+          </div>
+          <div className="profile-audit-list">
+            {profileChecks.map(check => <article className="profile-audit-item" key={check.label}>
+              <span className={`profile-audit-status ${check.available ? 'is-present' : 'is-missing'}`}>{check.available ? <CheckCircle2 size={15}/> : <AlertCircle size={15}/>}</span>
+              <span className="profile-audit-copy"><strong>{check.label}</strong><small>{check.detail}</small></span>
+              <span className={`profile-audit-tag ${check.available ? 'is-present' : 'is-missing'}`}>{check.available ? 'Available' : 'Missing'}</span>
+            </article>)}
+          </div>
+          <p className="compare-disclaimer">Only checks description, custom URL, thumbnail, and country fields in the public channel response. Missing metadata may be intentional or unavailable; this panel does not assess branding, SEO, or audience performance.</p>
         </section>
 
         <section className="glass-panel signals-panel">
