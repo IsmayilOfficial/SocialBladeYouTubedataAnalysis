@@ -105,3 +105,11 @@ The key is held in the browser page's React state and sent to the server only fo
 - Highlights the highest average only among weekdays with at least two videos in the returned sample.
 - Uses UTC publication dates for consistent grouping; the recent sample is limited to up to 25 uploads.
 - This is descriptive, not a recommendation or proof that a weekday causes better performance. Small samples and video age can affect averages.
+
+
+## Video Comparison Studio
+- Select two to four videos from the currently returned recent upload sample to compare side by side.
+- Compare public views, likes, comments, publication dates, and the observed engagement ratio where metrics are available.
+- View share is calculated only across the selected videos, not against the channel's total views.
+- The panel defaults to the first two returned uploads and lets you change the selection; it does not make additional API requests.
+- Metrics are current public lifetime counts and are not adjusted for video age. The sample is limited to up to 25 recent uploads; this is not an all-time channel comparison.

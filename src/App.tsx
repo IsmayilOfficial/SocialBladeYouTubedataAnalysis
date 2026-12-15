@@ -120,6 +120,7 @@ export default function App() {
   const [compareError, setCompareError] = useState<string | null>(null);
   const [snapshotHistory, setSnapshotHistory] = useState<SnapshotHistory>({});
   const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [selectedVideoIds, setSelectedVideoIds] = useState<string[]>([]);
 
   useEffect(() => {
     try {
@@ -134,6 +135,16 @@ export default function App() {
     try { window.localStorage.setItem('creatoriq.channelSnapshots.v1', JSON.stringify(snapshotHistory)); }
     catch { /* Storage quota or privacy settings must not block channel lookups. */ }
   }, [snapshotHistory, historyLoaded]);
+
+  useEffect(() => {
+    setSelectedVideoIds(channel ? channel.recentVideos.slice(0, 2).map(video => video.videoId) : []);
+  }, [channel?.channelId]);
+
+  const toggleComparedVideo = (videoId: string) => {
+    setSelectedVideoIds(previous => previous.includes(videoId)
+      ? previous.filter(id => id !== videoId)
+      : previous.length < 4 ? [...previous, videoId] : previous);
+  };
 
   const recordSnapshot = (item: ChannelAnalytics) => {
     setSnapshotHistory(previous => {
@@ -155,6 +166,9 @@ export default function App() {
     [channel],
   );
   const channelHistory = channel ? snapshotHistory[channel.channelId] ?? [] : [];
+  const comparedVideos = channel ? channel.recentVideos.filter(video => selectedVideoIds.includes(video.videoId)) : [];
+  const comparedViewsTotal = comparedVideos.reduce((sum, video) => sum + video.views, 0);
+  const bestComparedVideo = comparedVideos.length ? [...comparedVideos].sort((a, b) => b.views - a.views)[0] : null;
 
   const topicPatterns = useMemo(() => {
     if (!channel) return [];
@@ -486,6 +500,43 @@ export default function App() {
             <ExternalLink size={14}/>
           </a>)}</div> : <div className="history-empty">No public recent video data was returned.</div>}
           <p className="compare-disclaimer">Ranked by public view count among the latest videos returned by YouTube. This is not an all-time ranking of every video on the channel.</p>
+        </section>
+
+        <section className="glass-panel video-compare-panel">
+          <div className="section-heading"><div><span className="section-kicker">05 / VIDEO INTELLIGENCE</span><h3>Video Comparison Studio</h3><p className="muted-copy">Choose two to four uploads to compare their public metrics side by side.</p></div><span className="count-chip">{comparedVideos.length} / 4 SELECTED</span></div>
+          <div className="video-compare-picker">
+            {channel.recentVideos.map(video => {
+              const isSelected = selectedVideoIds.includes(video.videoId);
+              const locked = !isSelected && selectedVideoIds.length >= 4;
+              return <button type="button" className={isSelected ? 'compare-pick compare-pick-active' : 'compare-pick'} key={video.videoId} onClick={() => toggleComparedVideo(video.videoId)} disabled={locked} aria-pressed={isSelected}>
+                {video.thumbnail ? <img src={video.thumbnail} alt="" /> : <span className="compare-pick-placeholder"><Video size={18}/></span>}
+                <span className="compare-pick-copy"><strong>{video.title}</strong><small>{formatDate(video.publishedAt)} · {formatNumber(video.views)} views</small></span>
+                <span className="compare-pick-check">{isSelected ? '✓' : '+'}</span>
+              </button>;
+            })}
+          </div>
+          {comparedVideos.length >= 2 ? <>
+            <div className="video-compare-summary">
+              <article><span>Highest views in selection</span><strong>{bestComparedVideo ? formatNumber(bestComparedVideo.views) : '—'}</strong><small>{bestComparedVideo?.title ?? ''}</small></article>
+              <article><span>Combined selected views</span><strong>{formatNumber(comparedViewsTotal)}</strong><small>Across {comparedVideos.length} selected videos</small></article>
+              <article><span>Average views</span><strong>{formatNumber(Math.round(comparedViewsTotal / comparedVideos.length))}</strong><small>Selected videos only</small></article>
+            </div>
+            <div className="video-compare-cards">
+              {comparedVideos.map(video => {
+                const engagement = video.views > 0 && (video.likes != null || video.comments != null)
+                  ? ((video.likes ?? 0) + (video.comments ?? 0)) / video.views * 100 : null;
+                const viewShare = comparedViewsTotal > 0 ? video.views / comparedViewsTotal * 100 : 0;
+                return <article className="video-compare-card" key={video.videoId}>
+                  {video.thumbnail ? <img className="video-compare-thumb" src={video.thumbnail} alt="" /> : <div className="video-compare-thumb video-compare-no-thumb"><Video size={24}/></div>}
+                  <div className="video-compare-card-body"><a href={video.url} target="_blank" rel="noreferrer">{video.title} <ExternalLink size={12}/></a><span className="video-compare-date">{formatDate(video.publishedAt)}</span>
+                    <div className="video-compare-metrics"><div><span>Views</span><strong>{formatNumber(video.views)}</strong></div><div><span>Likes</span><strong>{formatNumber(video.likes)}</strong></div><div><span>Comments</span><strong>{formatNumber(video.comments)}</strong></div><div><span>Engagement</span><strong>{engagement == null ? '—' : engagement.toFixed(2) + '%'}</strong></div></div>
+                    <div className="video-share-line"><div><span>Share of selected views</span><strong>{viewShare.toFixed(1)}%</strong></div><div className="video-share-track"><span style={{width: String(viewShare) + '%'}} /></div></div>
+                  </div>
+                </article>;
+              })}
+            </div>
+          </> : <div className="history-empty"><BarChart3 size={22}/><strong>Select at least two videos to compare.</strong><span>Choose up to four uploads from the list above. You can change your selection at any time.</span></div>}
+          <p className="compare-disclaimer">This comparison uses only the recent uploads currently returned by YouTube (up to 25). Views are current public lifetime counts, not age-adjusted performance. Likes and comments may be unavailable. View share is calculated only across the selected videos.</p>
         </section>
 
         <section className="section-block">
