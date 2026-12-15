@@ -7,22 +7,30 @@ import streamlit as st
 
 st.set_page_config(page_title="CreatorIQ · YouTube Analytics", page_icon="▶", layout="wide", initial_sidebar_state="expanded")
 
-st.markdown("""
+THEMES = {
+    "Dark": {"bg":"#0b1020","sidebar":"#0b1220","panel":"#111a2b","ink":"#e9eefb","muted":"#91a0b9","line":"rgba(148,163,184,.18)","metric":"#19243b"},
+    "Light": {"bg":"#f4f6fb","sidebar":"#ffffff","panel":"#ffffff","ink":"#172033","muted":"#667085","line":"rgba(31,41,55,.13)","metric":"#ffffff"},
+}
+theme_name = st.sidebar.selectbox("Appearance", list(THEMES), index=0)
+theme = THEMES[theme_name]
+plotly_template = "plotly_dark" if theme_name == "Dark" else "plotly_white"
+
+st.markdown(f"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
-:root { --ink:#e9eefb; --muted:#91a0b9; --panel:#111a2b; --line:rgba(148,163,184,.15); --accent:#8b7cff; }
-.stApp { background: radial-gradient(ellipse at 15% 0%, #20254a 0, #0b1020 42%, #080d18 100%); color:var(--ink); font-family:'DM Sans',sans-serif; }
-h1,h2,h3 { font-family:'Space Grotesk',sans-serif; letter-spacing:-.04em; }
-.block-container { padding-top:2.2rem; max-width:1500px; }
-[data-testid="stSidebar"] { background:#0b1220; border-right:1px solid var(--line); }
-[data-testid="stMetric"] { background:linear-gradient(145deg,rgba(25,36,59,.96),rgba(16,24,41,.96)); border:1px solid var(--line); padding:18px 20px; border-radius:18px; }
-[data-testid="stMetricLabel"] { color:#9ba9c1; }
-[data-testid="stMetricValue"] { color:#f4f6ff; font-family:'Space Grotesk'; }
-.panel { background:rgba(17,26,43,.82); border:1px solid var(--line); border-radius:18px; padding:20px 22px; }
-.eyebrow { color:#a99fff; text-transform:uppercase; letter-spacing:.16em; font-size:.72rem; font-weight:700; }
-.muted { color:#91a0b9; }
-div[data-testid="stFileUploader"] { border:1px dashed #59648b; border-radius:14px; padding:8px; }
-.stButton>button { border-radius:10px; border:1px solid #6259bc; }
+:root {{ --ink:{theme["ink"]}; --muted:{theme["muted"]}; --panel:{theme["panel"]}; --line:{theme["line"]}; --accent:#8b7cff; }}
+.stApp {{ background:{theme["bg"]}; color:var(--ink); font-family:'DM Sans',sans-serif; }}
+h1,h2,h3 {{ font-family:'Space Grotesk',sans-serif; letter-spacing:-.04em; color:var(--ink); }}
+.block-container {{ padding-top:2.2rem; max-width:1500px; }}
+[data-testid="stSidebar"] {{ background:{theme["sidebar"]}; border-right:1px solid var(--line); }}
+[data-testid="stMetric"] {{ background:{theme["metric"]}; border:1px solid var(--line); padding:18px 20px; border-radius:18px; }}
+[data-testid="stMetricLabel"] {{ color:var(--muted); }}
+[data-testid="stMetricValue"] {{ color:var(--ink); font-family:'Space Grotesk'; }}
+.panel {{ background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:20px 22px; }}
+.eyebrow {{ color:#8b7cff; text-transform:uppercase; letter-spacing:.16em; font-size:.72rem; font-weight:700; }}
+.muted {{ color:var(--muted); }}
+div[data-testid="stFileUploader"] {{ border:1px dashed #8b7cff; border-radius:14px; padding:8px; }}
+.stButton>button {{ border-radius:10px; border:1px solid #6259bc; }}
 </style>
 """, unsafe_allow_html=True)
 
@@ -36,9 +44,10 @@ def demo_data():
 
 def normalize(df):
     df=df.copy()
-    aliases={"channel_name":"channel","channel title":"channel","subscriber_count":"subscribers","subscriber":"subscribers","view_count":"views","video_count":"videos","published_at":"date"}
+    aliases={"channel_name":"channel","channel_title":"channel","name":"channel","title":"channel","subscriber_count":"subscribers","subscriber_count_total":"subscribers","subscriber":"subscribers","subscribers_count":"subscribers","view_count":"views","views_count":"views","video_count":"videos","videos_count":"videos","published_at":"date","snapshot_date":"date"}
     df.columns=[str(c).strip().lower().replace(" ","_") for c in df.columns]
     df=df.rename(columns=aliases)
+    df=df.loc[:,~df.columns.duplicated()]
     if "channel" not in df: df["channel"]="Imported channel"
     if "date" not in df: df["date"]=pd.Timestamp.today().normalize()
     df["date"]=pd.to_datetime(df["date"],errors="coerce")
@@ -46,7 +55,11 @@ def normalize(df):
         if c not in df: df[c]=0
         df[c]=pd.to_numeric(df[c].astype(str).str.replace(",","",regex=False),errors="coerce").fillna(0)
     df=df.dropna(subset=["date"])
-    return df.sort_values("date")
+    if df.empty:
+        raise ValueError("No valid rows remain. Check that your date column contains valid dates.")
+    if (df[["subscribers","views","videos"]] < 0).any().any():
+        raise ValueError("Metrics cannot be negative. Please correct the imported file.")
+    return df.sort_values(["channel","date"]).reset_index(drop=True)
 
 st.sidebar.markdown('<div class="eyebrow">CREATOR INTELLIGENCE</div>',unsafe_allow_html=True)
 st.sidebar.title("CreatorIQ")
@@ -61,7 +74,7 @@ if upload:
         st.sidebar.success(f"Loaded {len(df):,} rows")
     except Exception as exc:
         st.sidebar.error(f"Could not read file: {exc}")
-        df=demo_data()
+        st.stop()
 else:
     df=demo_data()
     st.sidebar.info("Showing clearly labelled sample data. Import your own export to replace it.")
@@ -95,7 +108,7 @@ if page=="Overview":
         st.subheader("Audience growth")
         st.caption("Subscriber history · selected channels")
         fig=px.line(data,x="date",y="subscribers",color="channel",markers=False)
-        fig.update_layout(template="plotly_dark",paper_bgcolor="rgba(0,0,0,0)",plot_bgcolor="rgba(0,0,0,0)",margin=dict(l=0,r=0,t=15,b=0),legend_title_text="",xaxis_title="",yaxis_title="Subscribers",hovermode="x unified")
+        fig.update_layout(template=plotly_template,paper_bgcolor="rgba(0,0,0,0)",plot_bgcolor="rgba(0,0,0,0)",margin=dict(l=0,r=0,t=15,b=0),legend_title_text="",xaxis_title="",yaxis_title="Subscribers",hovermode="x unified")
         st.plotly_chart(fig,use_container_width=True)
         st.markdown('</div>',unsafe_allow_html=True)
     with right:
