@@ -150,3 +150,10 @@ The key is held in the browser page's React state and sent to the server only fo
 - Stores goals locally in the browser and isolates them by channel ID. Goals are not uploaded or shared.
 - Handles channels with hidden subscriber counts without fabricating a value; view and video totals remain available from the public channel response.
 - Uses the latest returned totals only. It does not forecast growth or estimate goal completion dates.
+
+
+## Engagement Breakdown Analyzer
+- Calculates weighted public likes and comments per 1,000 views across the latest returned uploads.
+- Ranks up to five videos by combined likes and comments per 1,000 views when both public counts are available.
+- Uses separate eligible samples for likes and comments; hidden metrics are excluded rather than treated as zero.
+- Rates use current public lifetime counts, do not adjust for video age or impressions, and are not private YouTube Analytics engagement metrics or predictions.
