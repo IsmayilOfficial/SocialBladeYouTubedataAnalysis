@@ -260,6 +260,56 @@ function ChannelMilestoneTracker({ channel }: { channel: ChannelAnalytics }) {
   </section>;
 }
 
+
+function EngagementBreakdownAnalyzer({ channel }: { channel: ChannelAnalytics }) {
+  const eligible = channel.recentVideos.filter(video => video.views > 0 && (video.likes != null || video.comments != null));
+  const likeSample = eligible.filter(video => video.likes != null);
+  const commentSample = eligible.filter(video => video.comments != null);
+  const completeSample = eligible.filter(video => video.likes != null && video.comments != null);
+  const likeViews = likeSample.reduce((sum, video) => sum + video.views, 0);
+  const commentViews = commentSample.reduce((sum, video) => sum + video.views, 0);
+  const completeViews = completeSample.reduce((sum, video) => sum + video.views, 0);
+  const totalLikes = likeSample.reduce((sum, video) => sum + (video.likes ?? 0), 0);
+  const totalComments = commentSample.reduce((sum, video) => sum + (video.comments ?? 0), 0);
+  const likeRate = likeViews > 0 ? totalLikes / likeViews * 1000 : null;
+  const commentRate = commentViews > 0 ? totalComments / commentViews * 1000 : null;
+  const combinedRate = completeViews > 0
+    ? completeSample.reduce((sum, video) => sum + (video.likes ?? 0) + (video.comments ?? 0), 0) / completeViews * 1000
+    : null;
+  const ranked = [...completeSample].map(video => ({
+    ...video,
+    likeRate: (video.likes ?? 0) / video.views * 1000,
+    commentRate: (video.comments ?? 0) / video.views * 1000,
+    interactionRate: ((video.likes ?? 0) + (video.comments ?? 0)) / video.views * 1000,
+  })).sort((a, b) => b.interactionRate - a.interactionRate).slice(0, 5);
+  const rateLabel = (value: number | null) => value == null ? '—' : value.toFixed(2);
+  return <section className="glass-panel engagement-breakdown-panel">
+    <div className="section-heading">
+      <div><span className="section-kicker">06 / AUDIENCE RESPONSE</span><h3>Engagement Breakdown Analyzer</h3><p className="muted-copy">Compare likes and comments relative to views across the latest public uploads.</p></div>
+      <span className="section-note">PER 1,000 VIEWS</span>
+    </div>
+    {eligible.length ? <>
+      <div className="engagement-breakdown-summary">
+        <article><span>Likes per 1,000 views</span><strong>{rateLabel(likeRate)}</strong><small>{likeSample.length} videos with visible like counts</small></article>
+        <article><span>Comments per 1,000 views</span><strong>{rateLabel(commentRate)}</strong><small>{commentSample.length} videos with visible comment counts</small></article>
+        <article><span>Combined interactions / 1,000</span><strong>{rateLabel(combinedRate)}</strong><small>{completeSample.length} videos with both metrics</small></article>
+      </div>
+      <div className="engagement-breakdown-table-wrap">
+        <div className="engagement-breakdown-table-heading"><strong>Highest observed interaction rates</strong><span>Ranked only where both counts are available</span></div>
+        {ranked.length ? <div className="engagement-breakdown-table">
+          <div className="engagement-breakdown-row is-header"><span>Video</span><span>Views</span><span>Likes / 1k</span><span>Comments / 1k</span><span>Total / 1k</span></div>
+          {ranked.map(video => <a className="engagement-breakdown-row" href={video.url} target="_blank" rel="noreferrer" key={video.videoId}>
+            <span className="engagement-breakdown-video">{video.thumbnail ? <img src={video.thumbnail} alt="" /> : <span className="engagement-breakdown-thumb"><Video size={15}/></span>}<strong>{video.title}</strong></span>
+            <span>{formatNumber(video.views)}</span><span>{video.likeRate.toFixed(2)}</span><span>{video.commentRate.toFixed(2)}</span><strong>{video.interactionRate.toFixed(2)}</strong>
+          </a>)}
+        </div> : <div className="history-empty"><Activity size={20}/><strong>Not enough complete engagement data to rank videos.</strong><span>Likes and comments must both be publicly available.</span></div>}
+      </div>
+      <p className="compare-disclaimer">Rates are weighted by views within each metric's available sample. Hidden likes or comments are excluded rather than treated as zero. These are public lifetime counts, not private YouTube Analytics metrics, and do not adjust for video age, impressions, or audience size.</p>
+    </> : <div className="history-empty"><Activity size={22}/><strong>Engagement data is not available for this sample.</strong><span>Videos need at least one visible interaction count and a non-zero view count.</span></div>}
+  </section>;
+}
+
+
 export default function App() {
   const [apiKey, setApiKey] = useState('');
   const [showApiKey, setShowApiKey] = useState(false);
@@ -623,6 +673,7 @@ export default function App() {
         <VideoTitleLab channelTitle={channel.title} />
         <VideoDescriptionLab />
         <ChannelMilestoneTracker key={channel.channelId} channel={channel} />
+        <EngagementBreakdownAnalyzer channel={channel} />
 
         <section className="glass-panel signals-panel">
           <div className="section-heading"><div><span className="section-kicker">02 / PERFORMANCE DIAGNOSTICS</span><h3>Channel performance signals</h3></div><span className="section-note">DATA-DRIVEN OBSERVATIONS</span></div>
