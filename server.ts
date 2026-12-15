@@ -30,11 +30,10 @@ async function youtubeRequest<T>(
     try {
       payload = JSON.parse(responseText) as T & YouTubeApiError;
     } catch {
-      const preview = responseText.replace(/\\s+/g, ' ').slice(0, 180);
       throw new Error(
         response.ok
           ? 'YouTube returned an unreadable response. Please try again.'
-          : `YouTube returned HTTP ${response.status} with a non-JSON response.${preview ? ` Details: ${preview}` : ''}`,
+          : `YouTube returned a non-JSON response (HTTP ${response.status}). Check the API key, API restrictions, and quota.`,
       );
     }
   } else if (!response.ok) {
