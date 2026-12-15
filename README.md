@@ -72,3 +72,9 @@ The key is held in the browser page's React state and sent to the server only fo
 - CreatorIQ requests up to 25 latest uploads and ranks the five highest-viewed videos within that recent set.
 - The ranking includes views and a simple public engagement ratio ((likes + comments) / views) when the relevant statistics are available.
 - This is not an all-time channel ranking and does not provide private YouTube Analytics metrics such as watch time, revenue, or audience demographics.
+
+
+## Exporting reports
+- After analyzing a channel, use **Export CSV** to download a spreadsheet-friendly report containing the current channel totals, saved browser-local snapshots, and up to 25 recent video records.
+- Use **Export JSON** to download the complete structured channel response together with the saved snapshot history and export timestamp.
+- Exports are generated locally in the browser. They do not include the API key.
