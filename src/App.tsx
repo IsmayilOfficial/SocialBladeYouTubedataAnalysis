@@ -310,6 +310,90 @@ function EngagementBreakdownAnalyzer({ channel }: { channel: ChannelAnalytics })
 }
 
 
+
+function ContentStrategyAnalyzer({ channel }: { channel: ChannelAnalytics }) {
+  const analysis = useMemo(() => {
+    const stopWords = new Set([
+      'about','after','again','also','been','before','being','best','could','from','have','here','into','just','more','most','over','some','than','that','their','there','these','they','this','those','through','under','very','what','when','where','which','while','with','would','your','you','the','and','for','are','was','were','will','how','why','who','not','but','out','all','new','one','our','its','get','has','his','her','she','him','can','day','video','videos','part','episode'
+    ]);
+    const groups = new Map<string, { videos: RecentVideo[] }>();
+    channel.recentVideos.forEach(video => {
+      const words = video.title.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+      const phrases = new Set<string>();
+      for (const size of [2, 3]) {
+        for (let index = 0; index <= words.length - size; index += 1) {
+          const chunk = words.slice(index, index + size);
+          if (chunk.some(word => word.length < 3 || stopWords.has(word) || /^\d+$/.test(word))) continue;
+          phrases.add(chunk.join(' '));
+        }
+      }
+      phrases.forEach(phrase => {
+        const item = groups.get(phrase) ?? { videos: [] };
+        item.videos.push(video);
+        groups.set(phrase, item);
+      });
+    });
+    const median = (values: number[]) => {
+      if (!values.length) return 0;
+      const sorted = [...values].sort((a, b) => a - b);
+      const middle = Math.floor(sorted.length / 2);
+      return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+    };
+    const sampleMedian = median(channel.recentVideos.map(video => video.views));
+    const rows = [...groups.entries()]
+      .filter(([, item]) => item.videos.length >= 2)
+      .map(([phrase, item]) => {
+        const views = item.videos.map(video => video.views);
+        const medianViews = median(views);
+        const interactionVideos = item.videos.filter(video => video.views > 0 && video.likes != null && video.comments != null);
+        const interactionViews = interactionVideos.reduce((sum, video) => sum + video.views, 0);
+        const interactions = interactionVideos.reduce((sum, video) => sum + (video.likes ?? 0) + (video.comments ?? 0), 0);
+        const interactionRate = interactionViews > 0 ? interactions / interactionViews * 1000 : null;
+        const relative = sampleMedian > 0 ? medianViews / sampleMedian : null;
+        return { phrase, count: item.videos.length, medianViews, relative, interactionRate, videos: item.videos };
+      })
+      .sort((left, right) => right.medianViews - left.medianViews || right.count - left.count)
+      .slice(0, 8);
+    return { rows, sampleMedian, sampleSize: channel.recentVideos.length, phraseCount: groups.size };
+  }, [channel]);
+  const classification = (relative: number | null) => {
+    if (relative == null) return { label: 'Not comparable', action: 'Collect more public view data' };
+    if (relative >= 1.2) return { label: 'Above sample median', action: 'Explore a fresh follow-up angle' };
+    if (relative <= 0.8) return { label: 'Below sample median', action: 'Retest the framing before repeating' };
+    return { label: 'Near sample median', action: 'Keep as a balanced content pillar' };
+  };
+  return <section className="glass-panel content-strategy-panel">
+    <div className="section-heading">
+      <div><span className="section-kicker">07 / CONTENT INTELLIGENCE</span><h3>Content Strategy Analyzer</h3><p className="muted-copy">Find recurring title phrases and compare their typical public view counts.</p></div>
+      <span className="section-note">PHRASE PERFORMANCE</span>
+    </div>
+    <div className="content-strategy-summary">
+      <article><span>Recent uploads sampled</span><strong>{analysis.sampleSize}</strong><small>Returned by the public YouTube API</small></article>
+      <article><span>Repeated phrases found</span><strong>{analysis.rows.length}</strong><small>Two or more matching uploads</small></article>
+      <article><span>Sample median views</span><strong>{formatNumber(analysis.sampleMedian)}</strong><small>Baseline across returned uploads</small></article>
+    </div>
+    {analysis.rows.length ? <div className="content-strategy-list">
+      {analysis.rows.map(row => {
+        const signal = classification(row.relative);
+        return <article className="content-strategy-row" key={row.phrase}>
+          <div className="content-strategy-main">
+            <div><strong>{row.phrase}</strong><span>{row.count} matching uploads</span></div>
+            <div className="content-strategy-metrics">
+              <span><small>Median views</small><b>{formatNumber(row.medianViews)}</b></span>
+              <span><small>vs. sample median</small><b>{row.relative == null ? '—' : row.relative.toFixed(2) + '×'}</b></span>
+              <span><small>Interactions / 1k views</small><b>{row.interactionRate == null ? '—' : row.interactionRate.toFixed(2)}</b></span>
+            </div>
+          </div>
+          <div className="content-strategy-signal"><span>{signal.label}</span><small>{signal.action}</small></div>
+          <div className="content-strategy-sources">{row.videos.slice(0, 3).map(video => <a href={video.url} target="_blank" rel="noreferrer" key={video.videoId}>{video.title}<ExternalLink size={11}/></a>)}</div>
+        </article>;
+      })}
+    </div> : <div className="history-empty"><Activity size={22}/><strong>Not enough repeated phrases yet.</strong><span>Phrase comparisons appear when at least two recent titles share a meaningful two- or three-word phrase.</span></div>}
+    <p className="compare-disclaimer">This analyzer uses title phrases as a lightweight topic proxy—not transcripts, semantic understanding, search demand, or audience intent. Median views are current lifetime counts and are not adjusted for video age. Results describe this limited recent sample and do not prove that a phrase caused higher performance.</p>
+  </section>;
+}
+
+
 export default function App() {
   const [apiKey, setApiKey] = useState('');
   const [showApiKey, setShowApiKey] = useState(false);
@@ -690,6 +774,8 @@ export default function App() {
           </article>)}</div> : <div className="history-empty"><Activity size={22}/><strong>No repeated title topics detected yet.</strong><span>Patterns appear when a word occurs in at least two of the recent video titles returned by YouTube.</span></div>}
           <p className="compare-disclaimer">Exploratory keyword patterns from video titles only. They do not analyze video transcripts, thumbnails, audience intent, or semantic topic meaning. A repeated word is not proof that a topic caused higher views.</p>
         </section>
+
+        <ContentStrategyAnalyzer channel={channel} />
 
         <section className="glass-panel rhythm-panel">
           <div className="section-heading"><div><span className="section-kicker">04 / PUBLISHING ACTIVITY</span><h3>Publishing rhythm</h3></div><span className="section-note">RECENT UPLOAD SAMPLE</span></div>
