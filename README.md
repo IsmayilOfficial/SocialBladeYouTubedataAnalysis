@@ -165,3 +165,11 @@ The key is held in the browser page's React state and sent to the server only fo
 - Shows public likes-plus-comments per 1,000 views only where both counts are visible.
 - Links back to matching uploads so each observation can be checked against its source videos.
 - Phrase comparisons require at least two matching uploads. They are exploratory title-based signals, not semantic topic analysis, search-demand estimates, causal conclusions, or forecasts. Views are lifetime totals and are not adjusted for video age.
+
+
+## Channel Health Score
+- Adds a transparent 0–100 CreatorIQ public-data readiness indicator.
+- Breaks the score into recent activity, publishing consistency, public profile completeness, engagement data visibility, and locally saved historical tracking.
+- Shows category-level point contributions and the largest available improvement opportunity.
+- Uses only public channel/video fields and saved snapshots; no additional YouTube API calls.
+- This is a documented product heuristic, not an official YouTube metric, creator-quality rating, or growth prediction. Hidden interaction counts are treated as unavailable.
