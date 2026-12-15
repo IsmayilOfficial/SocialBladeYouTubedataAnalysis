@@ -166,7 +166,8 @@ export default function App() {
         signal: AbortSignal.timeout(35000),
       });
       const payload = await readApiResponse(response);
-      setChannel(payload.channel!);\n      recordSnapshot(payload.channel!);
+      setChannel(payload.channel!);
+      recordSnapshot(payload.channel!);
     } catch (err) {
       const message = err instanceof Error
         ? (err.name === 'TimeoutError' ? 'The lookup took too long. Check your connection and try again.' : err.message)
