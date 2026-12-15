@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle, BarChart3, Copy, Trash2, CalendarDays, CheckCircle2, ExternalLink, Eye, EyeOff,
   KeyRound, LoaderCircle, MessageCircle, Moon, Search, ShieldCheck, Sun,
-  ThumbsUp, TrendingUp, Users, Video, Activity, Download,
+  ThumbsUp, TrendingUp, Users, Video, Activity, Download, ChevronLeft, ChevronRight, Plus, Pencil, Save, X,
 } from 'lucide-react';
 
 type RecentVideo = {
@@ -311,6 +311,168 @@ function EngagementBreakdownAnalyzer({ channel }: { channel: ChannelAnalytics })
 
 
 
+
+function ChannelHealthScore({ channel, snapshots }: { channel: ChannelAnalytics; snapshots: ChannelSnapshot[] }) {
+  const scorecard = useMemo(() => {
+    const dated = channel.recentVideos
+      .filter(video => video.publishedAt && Number.isFinite(new Date(video.publishedAt).getTime()))
+      .map(video => new Date(video.publishedAt!).getTime())
+      .sort((a, b) => b - a);
+    const now = Date.now();
+    const ageDays = dated.length ? Math.max(0, (now - dated[0]) / 86400000) : null;
+    const activityScore = ageDays == null ? 0 : ageDays <= 30 ? 25 : ageDays <= 90 ? 19 : ageDays <= 180 ? 12 : 5;
+    const gaps = dated.slice(0, -1).map((date, index) => (date - dated[index + 1]) / 86400000).filter(gap => gap >= 0);
+    let consistencyScore = 0;
+    let consistencyDetail = 'Need at least two dated uploads to assess cadence.';
+    if (gaps.length >= 3) {
+      const sorted = [...gaps].sort((a, b) => a - b);
+      const medianGap = sorted.length % 2 ? sorted[Math.floor(sorted.length / 2)] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
+      const deviations = gaps.map(gap => Math.abs(gap - medianGap)).sort((a, b) => a - b);
+      const mad = deviations.length % 2 ? deviations[Math.floor(deviations.length / 2)] : (deviations[deviations.length / 2 - 1] + deviations[deviations.length / 2]) / 2;
+      const variability = medianGap > 0 ? mad / medianGap : mad === 0 ? 0 : 1;
+      consistencyScore = variability <= 0.35 ? 25 : variability <= 0.7 ? 20 : variability <= 1.2 ? 14 : 8;
+      consistencyDetail = 'Median gap ' + Math.round(medianGap) + ' days; cadence variation ' + Math.round(variability * 100) + '%.';
+    } else if (gaps.length) {
+      consistencyScore = 10;
+      consistencyDetail = 'Only ' + gaps.length + ' interval available; more dated uploads will improve this estimate.';
+    }
+    const profileFields = [Boolean(channel.description.trim()), Boolean(channel.customUrl?.trim()), Boolean(channel.thumbnail), Boolean(channel.country?.trim())];
+    const profileScore = profileFields.filter(Boolean).length * 5;
+    const interactionVisible = channel.recentVideos.filter(video => video.likes != null || video.comments != null).length;
+    const interactionCoverage = channel.recentVideos.length ? interactionVisible / channel.recentVideos.length : 0;
+    const engagementScore = interactionCoverage >= 0.8 ? 15 : interactionCoverage >= 0.5 ? 11 : interactionCoverage > 0 ? 6 : 0;
+    const historyScore = snapshots.length >= 6 ? 15 : snapshots.length >= 3 ? 10 : snapshots.length >= 2 ? 6 : snapshots.length === 1 ? 3 : 0;
+    const items = [
+      { label: 'Recent channel activity', score: activityScore, max: 25, detail: ageDays == null ? 'No recent upload dates available.' : ageDays < 1 ? 'Latest dated upload is less than a day old.' : 'Latest dated upload was ' + Math.floor(ageDays) + ' days ago.' },
+      { label: 'Publishing consistency', score: consistencyScore, max: 25, detail: consistencyDetail },
+      { label: 'Public profile completeness', score: profileScore, max: 20, detail: profileFields.filter(Boolean).length + ' of 4 public profile fields are available.' },
+      { label: 'Engagement data visibility', score: engagementScore, max: 15, detail: interactionVisible + ' of ' + channel.recentVideos.length + ' sampled videos expose likes or comments.' },
+      { label: 'Historical tracking', score: historyScore, max: 15, detail: snapshots.length + ' saved channel snapshots recorded in this browser.' },
+    ];
+    const total = items.reduce((sum, item) => sum + item.score, 0);
+    const label = total >= 80 ? 'Strong data readiness' : total >= 60 ? 'Good foundation' : total >= 40 ? 'Room to improve' : 'Limited public signals';
+    return { total, label, items };
+  }, [channel, snapshots]);
+  const nextStep = [...scorecard.items].sort((a, b) => (b.max - b.score) - (a.max - a.score))[0];
+  return <section className="glass-panel health-score-panel">
+    <div className="section-heading">
+      <div><span className="section-kicker">08 / CHANNEL OVERVIEW</span><h3>Channel Health Score</h3><p className="muted-copy">A transparent readiness snapshot from public channel data and locally saved history.</p></div>
+      <span className="section-note">CREATORIQ INDICATOR</span>
+    </div>
+    <div className="health-score-layout">
+      <div className="health-score-orb" style={{ '--health-progress': scorecard.total * 3.6 + 'deg' } as React.CSSProperties}>
+        <div><strong>{scorecard.total}</strong><span>out of 100</span></div>
+      </div>
+      <div className="health-score-overview"><span className="health-score-label">{scorecard.label}</span><h4>Public channel readiness</h4><p>This score measures how complete and analyzable the available public signals are. It is not a rating of creator quality, audience satisfaction, or future growth.</p><div className="health-score-next"><span>Biggest improvement opportunity</span><strong>{nextStep.label}</strong><small>{nextStep.max - nextStep.score} possible points from this category</small></div></div>
+    </div>
+    <div className="health-score-breakdown">
+      {scorecard.items.map(item => <article key={item.label}>
+        <div className="health-score-item-heading"><strong>{item.label}</strong><b>{item.score}<span> / {item.max}</span></b></div>
+        <div className="health-score-track"><span style={{ width: (item.score / item.max * 100) + '%' }}/></div>
+        <p>{item.detail}</p>
+      </article>)}
+    </div>
+    <p className="compare-disclaimer">Scoring uses only available public channel metadata, recent upload dates, visible interaction counts, and snapshots saved in this browser. Hidden likes/comments are treated as unavailable—not zero performance. Cadence is estimated from the limited recent upload sample. This is a CreatorIQ heuristic, not an official YouTube metric or recommendation.</p>
+  </section>;
+}
+
+
+function ContentStrategyAnalyzer({ channel }: { channel: ChannelAnalytics }) {
+  const analysis = useMemo(() => {
+    const stopWords = new Set([
+      'about','after','again','also','been','before','being','best','could','from','have','here','into','just','more','most','over','some','than','that','their','there','these','they','this','those','through','under','very','what','when','where','which','while','with','would','your','you','the','and','for','are','was','were','will','how','why','who','not','but','out','all','new','one','our','its','get','has','his','her','she','him','can','day','video','videos','part','episode'
+    ]);
+    const groups = new Map<string, { videos: RecentVideo[] }>();
+    channel.recentVideos.forEach(video => {
+      const words = video.title.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+      const phrases = new Set<string>();
+      for (const size of [2, 3]) {
+        for (let index = 0; index <= words.length - size; index += 1) {
+          const chunk = words.slice(index, index + size);
+          if (chunk.some(word => word.length < 3 || stopWords.has(word) || /^\d+$/.test(word))) continue;
+          phrases.add(chunk.join(' '));
+        }
+      }
+      phrases.forEach(phrase => {
+        const item = groups.get(phrase) ?? { videos: [] };
+        item.videos.push(video);
+        groups.set(phrase, item);
+      });
+    });
+    const median = (values: number[]) => {
+      if (!values.length) return 0;
+      const sorted = [...values].sort((a, b) => a - b);
+      const middle = Math.floor(sorted.length / 2);
+      return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+    };
+    const sampleMedian = median(channel.recentVideos.map(video => video.views));
+    const rows = [...groups.entries()]
+      .filter(([, item]) => item.videos.length >= 2)
+      .map(([phrase, item]) => {
+        const views = item.videos.map(video => video.views);
+        const medianViews = median(views);
+        const interactionVideos = item.videos.filter(video => video.views > 0 && video.likes != null && video.comments != null);
+        const interactionViews = interactionVideos.reduce((sum, video) => sum + video.views, 0);
+        const interactions = interactionVideos.reduce((sum, video) => sum + (video.likes ?? 0) + (video.comments ?? 0), 0);
+        const interactionRate = interactionViews > 0 ? interactions / interactionViews * 1000 : null;
+        const relative = sampleMedian > 0 ? medianViews / sampleMedian : null;
+        return { phrase, count: item.videos.length, medianViews, relative, interactionRate, videos: item.videos };
+      })
+      .sort((left, right) => right.medianViews - left.medianViews || right.count - left.count)
+      .slice(0, 8);
+    return { rows, sampleMedian, sampleSize: channel.recentVideos.length, phraseCount: groups.size };
+  }, [channel]);
+  const classification = (relative: number | null) => {
+    if (relative == null) return { label: 'Not comparable', action: 'Collect more public view data' };
+    if (relative >= 1.2) return { label: 'Above sample median', action: 'Explore a fresh follow-up angle' };
+    if (relative <= 0.8) return { label: 'Below sample median', action: 'Retest the framing before repeating' };
+    return { label: 'Near sample median', action: 'Keep as a balanced content pillar' };
+  };
+  return <section className="glass-panel content-strategy-panel">
+    <div className="section-heading">
+      <div><span className="section-kicker">07 / CONTENT INTELLIGENCE</span><h3>Content Strategy Analyzer</h3><p className="muted-copy">Find recurring title phrases and compare their typical public view counts.</p></div>
+      <span className="section-note">PHRASE PERFORMANCE</span>
+    </div>
+    <div className="content-strategy-summary">
+      <article><span>Recent uploads sampled</span><strong>{analysis.sampleSize}</strong><small>Returned by the public YouTube API</small></article>
+      <article><span>Repeated phrases found</span><strong>{analysis.rows.length}</strong><small>Two or more matching uploads</small></article>
+      <article><span>Sample median views</span><strong>{formatNumber(analysis.sampleMedian)}</strong><small>Baseline across returned uploads</small></article>
+    </div>
+    {analysis.rows.length ? <div className="content-strategy-list">
+      {analysis.rows.map(row => {
+        const signal = classification(row.relative);
+        return <article className="content-strategy-row" key={row.phrase}>
+          <div className="content-strategy-main">
+            <div><strong>{row.phrase}</strong><span>{row.count} matching uploads</span></div>
+            <div className="content-strategy-metrics">
+              <span><small>Median views</small><b>{formatNumber(row.medianViews)}</b></span>
+              <span><small>vs. sample median</small><b>{row.relative == null ? '—' : row.relative.toFixed(2) + '×'}</b></span>
+              <span><small>Interactions / 1k views</small><b>{row.interactionRate == null ? '—' : row.interactionRate.toFixed(2)}</b></span>
+            </div>
+          </div>
+          <div className="content-strategy-signal"><span>{signal.label}</span><small>{signal.action}</small></div>
+          <div className="content-strategy-sources">{row.videos.slice(0, 3).map(video => <a href={video.url} target="_blank" rel="noreferrer" key={video.videoId}>{video.title}<ExternalLink size={11}/></a>)}</div>
+        </article>;
+      })}
+    </div> : <div className="history-empty"><Activity size={22}/><strong>Not enough repeated phrases yet.</strong><span>Phrase comparisons appear when at least two recent titles share a meaningful two- or three-word phrase.</span></div>}
+    <p className="compare-disclaimer">This analyzer uses title phrases as a lightweight topic proxy—not transcripts, semantic understanding, search demand, or audience intent. Median views are current lifetime counts and are not adjusted for video age. Results describe this limited recent sample and do not prove that a phrase caused higher performance.</p>
+  </section>;
+}
+
+
+
+type CalendarStatus = 'idea' | 'planned' | 'published';
+type CalendarFormat = 'Long-form' | 'Shorts' | 'Live';
+type CalendarEntry = { id: string; title: string; date: string; status: CalendarStatus; format: CalendarFormat; notes: string };
+
+function localDateKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return year + '-' + month + '-' + day;
+}
+
+
 function VideoGrowthPerformanceAnalyzer({ channel }: { channel: ChannelAnalytics }) {
   const analyzed = channel.recentVideos.flatMap(video => {
     if (!video.publishedAt) return [];
@@ -319,19 +481,19 @@ function VideoGrowthPerformanceAnalyzer({ channel }: { channel: ChannelAnalytics
     const ageDays = Math.max(1, (Date.now() - published) / 86400000);
     return [{ ...video, ageDays, viewsPerDay: video.views / ageDays }];
   });
-  const rates = analyzed.map(video => video.viewsPerDay).sort((a,b)=>a-b);
+  const rates = analyzed.map(video => video.viewsPerDay).sort((a, b) => a - b);
   const middle = Math.floor(rates.length / 2);
-  const medianRate = rates.length ? (rates.length % 2 ? rates[middle] : (rates[middle-1]+rates[middle])/2) : 0;
-  const ranked = [...analyzed].sort((a,b)=>b.viewsPerDay-a.viewsPerDay);
-  const averageRate = analyzed.length ? analyzed.reduce((sum,v)=>sum+v.viewsPerDay,0)/analyzed.length : 0;
-  const fmt = (value:number) => new Intl.NumberFormat('en-US',{maximumFractionDigits:1}).format(value);
-  const rows = (videos:typeof ranked,label:string) => <div className="video-growth-list">
+  const medianRate = rates.length ? (rates.length % 2 ? rates[middle] : (rates[middle - 1] + rates[middle]) / 2) : 0;
+  const ranked = [...analyzed].sort((a, b) => b.viewsPerDay - a.viewsPerDay);
+  const averageRate = analyzed.length ? analyzed.reduce((sum, video) => sum + video.viewsPerDay, 0) / analyzed.length : 0;
+  const fmt = (value: number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(value);
+  const rows = (videos: typeof ranked, label: string) => <div className="video-growth-list">
     <div className="video-growth-list-heading"><strong>{label}</strong><span>Lifetime views divided by elapsed days</span></div>
     {videos.map(video => <a className="video-growth-row" href={video.url} target="_blank" rel="noreferrer" key={video.videoId}>
-      {video.thumbnail ? <img src={video.thumbnail} alt="" /> : <span className="video-growth-thumb"><Video size={16}/></span>}
+      {video.thumbnail ? <img src={video.thumbnail} alt=""/> : <span className="video-growth-thumb"><Video size={16}/></span>}
       <span className="video-growth-copy"><strong>{video.title}</strong><small>{formatNumber(video.views)} views · {Math.floor(video.ageDays)} days since upload</small></span>
       <span className="video-growth-rate"><strong>{fmt(video.viewsPerDay)}</strong><small>views/day</small></span>
-      <span className="video-growth-relative">{medianRate > 0 ? ((video.viewsPerDay/medianRate).toFixed(1)+'× median') : '—'}</span>
+      <span className="video-growth-relative">{medianRate > 0 ? (video.viewsPerDay / medianRate).toFixed(1) + '× median' : '—'}</span>
     </a>)}
   </div>;
   return <section className="glass-panel video-growth-panel">
@@ -342,11 +504,147 @@ function VideoGrowthPerformanceAnalyzer({ channel }: { channel: ChannelAnalytics
         <article><span>Median lifetime views / day</span><strong>{fmt(medianRate)}</strong><small>Middle rate in this returned sample</small></article>
         <article><span>Average lifetime views / day</span><strong>{fmt(averageRate)}</strong><small>Mean across analyzed uploads</small></article>
       </div>
-      <div className="video-growth-columns">{rows(ranked.slice(0,5),'Highest age-adjusted rate')}{rows([...ranked].reverse().slice(0,5),'Lowest age-adjusted rate')}</div>
+      <div className="video-growth-columns">{rows(ranked.slice(0, 5), 'Highest age-adjusted rate')}{rows([...ranked].reverse().slice(0, 5), 'Lowest age-adjusted rate')}</div>
       <p className="compare-disclaimer">Views per day is a lifetime average (current public views divided by elapsed days), not measured daily growth or a prediction. It does not account for impressions, retention, promotion, audience size, or changes in view velocity. Results cover only the latest videos returned by YouTube.</p>
     </> : <div className="history-empty"><Activity size={22}/><strong>No videos with usable upload dates are available.</strong><span>Refresh the channel data or try another channel.</span></div>}
   </section>;
 }
+
+
+function SmartContentCalendar() {
+  const [entries, setEntries] = useState<CalendarEntry[]>(() => {
+    try {
+      const saved = window.localStorage.getItem('creatoriq.contentCalendar.v1');
+      return saved ? JSON.parse(saved) as CalendarEntry[] : [];
+    } catch { return []; }
+  });
+  const [month, setMonth] = useState(() => {
+    const today = new Date();
+    return new Date(today.getFullYear(), today.getMonth(), 1);
+  });
+  const [selectedDate, setSelectedDate] = useState(() => localDateKey(new Date()));
+  const [draft, setDraft] = useState({ title: '', date: localDateKey(new Date()), status: 'planned' as CalendarStatus, format: 'Long-form' as CalendarFormat, notes: '' });
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+
+  useEffect(() => {
+    try { window.localStorage.setItem('creatoriq.contentCalendar.v1', JSON.stringify(entries)); }
+    catch { /* Calendar remains usable for this session if browser storage is unavailable. */ }
+  }, [entries]);
+
+  const calendarDays = useMemo(() => {
+    const first = new Date(month.getFullYear(), month.getMonth(), 1);
+    const offset = (first.getDay() + 6) % 7;
+    const start = new Date(first);
+    start.setDate(first.getDate() - offset);
+    return Array.from({ length: 42 }, (_, index) => {
+      const day = new Date(start);
+      day.setDate(start.getDate() + index);
+      return day;
+    });
+  }, [month]);
+
+  const selectedEntries = entries.filter(entry => entry.date === selectedDate).sort((a, b) => a.title.localeCompare(b.title));
+  const monthEntries = entries.filter(entry => entry.date.slice(0, 7) === localDateKey(month).slice(0, 7));
+  const upcoming = entries.filter(entry => entry.date >= localDateKey(new Date()) && entry.status !== 'published')
+    .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
+
+  const openNew = () => {
+    setEditingId(null);
+    setDraft({ title: '', date: selectedDate, status: 'planned', format: 'Long-form', notes: '' });
+    setFormOpen(true);
+  };
+  const editEntry = (entry: CalendarEntry) => {
+    setEditingId(entry.id);
+    setDraft({ title: entry.title, date: entry.date, status: entry.status, format: entry.format, notes: entry.notes });
+    setFormOpen(true);
+  };
+  const saveEntry = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const title = draft.title.trim();
+    if (!title || !draft.date) return;
+    if (editingId) {
+      setEntries(previous => previous.map(entry => entry.id === editingId ? { ...entry, ...draft, title } : entry));
+    } else {
+      setEntries(previous => [...previous, { ...draft, title, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }]);
+    }
+    setSelectedDate(draft.date);
+    const parsed = new Date(draft.date + 'T12:00:00');
+    setMonth(new Date(parsed.getFullYear(), parsed.getMonth(), 1));
+    setFormOpen(false);
+    setEditingId(null);
+  };
+  const deleteEntry = (id: string) => setEntries(previous => previous.filter(entry => entry.id !== id));
+  const statusLabel = (status: CalendarStatus) => status === 'idea' ? 'Idea' : status === 'planned' ? 'Planned' : 'Published';
+
+  return <section className="glass-panel smart-calendar-panel">
+    <div className="section-heading">
+      <div><span className="section-kicker">CREATOR WORKSPACE</span><h3>Smart Content Calendar</h3><p className="muted-copy">Plan ideas, schedule uploads, and track what has been published.</p></div>
+      <button type="button" className="calendar-add-button" onClick={openNew}><Plus size={15}/> Add content</button>
+    </div>
+    <div className="calendar-summary">
+      <article><span>This month</span><strong>{monthEntries.length}</strong><small>content items</small></article>
+      <article><span>Ideas</span><strong>{monthEntries.filter(item => item.status === 'idea').length}</strong><small>to develop</small></article>
+      <article><span>Planned</span><strong>{monthEntries.filter(item => item.status === 'planned').length}</strong><small>scheduled uploads</small></article>
+      <article><span>Published</span><strong>{monthEntries.filter(item => item.status === 'published').length}</strong><small>completed</small></article>
+    </div>
+    <div className="calendar-workspace">
+      <div className="calendar-main">
+        <div className="calendar-month-heading">
+          <div><strong>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</strong><span>Choose a day to view or add content</span></div>
+          <div className="calendar-nav">
+            <button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ChevronLeft size={17}/></button>
+            <button type="button" onClick={() => { const now = new Date(); setMonth(new Date(now.getFullYear(), now.getMonth(), 1)); setSelectedDate(localDateKey(now)); }}>Today</button>
+            <button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ChevronRight size={17}/></button>
+          </div>
+        </div>
+        <div className="calendar-grid" role="grid" aria-label="Content calendar">
+          {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => <div className="calendar-weekday" role="columnheader" key={day}>{day}</div>)}
+          {calendarDays.map(day => {
+            const key = localDateKey(day);
+            const dayItems = entries.filter(entry => entry.date === key);
+            const inMonth = day.getMonth() === month.getMonth();
+            return <button type="button" role="gridcell" aria-label={day.toLocaleDateString() + ', ' + dayItems.length + ' content items'} aria-selected={selectedDate === key} className={'calendar-day' + (inMonth ? '' : ' is-outside') + (selectedDate === key ? ' is-selected' : '') + (key === localDateKey(new Date()) ? ' is-today' : '')} key={key} onClick={() => { setSelectedDate(key); setFormOpen(false); }}>
+              <span>{day.getDate()}</span>
+              {dayItems.length > 0 && <div className="calendar-dots">{dayItems.slice(0, 3).map(item => <i key={item.id} className={'calendar-dot status-' + item.status}/>)}</div>}
+              {dayItems.length > 0 && <small>{dayItems.length}</small>}
+            </button>;
+          })}
+        </div>
+        <div className="calendar-legend"><span><i className="calendar-dot status-idea"/> Idea</span><span><i className="calendar-dot status-planned"/> Planned</span><span><i className="calendar-dot status-published"/> Published</span></div>
+      </div>
+      <aside className="calendar-day-panel">
+        <div className="calendar-day-title"><span className="section-kicker">SELECTED DAY</span><strong>{new Date(selectedDate + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</strong></div>
+        {selectedEntries.length ? <div className="calendar-entry-list">{selectedEntries.map(entry => <article className="calendar-entry" key={entry.id}>
+          <div className="calendar-entry-top"><span className={'calendar-status status-' + entry.status}>{statusLabel(entry.status)}</span><span>{entry.format}</span></div>
+          <strong>{entry.title}</strong>
+          {entry.notes && <p>{entry.notes}</p>}
+          <div className="calendar-entry-actions"><button type="button" onClick={() => editEntry(entry)}><Pencil size={12}/> Edit</button><button type="button" onClick={() => deleteEntry(entry.id)}><Trash2 size={12}/> Delete</button></div>
+        </article>)}</div> : <div className="calendar-empty"><CalendarDays size={20}/><strong>No content planned</strong><span>Add an idea or schedule an upload for this day.</span></div>}
+        <button type="button" className="calendar-add-day" onClick={openNew}><Plus size={14}/> Add to this day</button>
+      </aside>
+    </div>
+    {formOpen && <form className="calendar-editor" onSubmit={saveEntry}>
+      <div className="calendar-editor-heading"><div><span className="section-kicker">{editingId ? 'UPDATE CONTENT' : 'NEW CONTENT'}</span><strong>{editingId ? 'Edit calendar item' : 'Plan your next upload'}</strong></div><button type="button" aria-label="Close editor" onClick={() => setFormOpen(false)}><X size={17}/></button></div>
+      <label>Content title<input autoFocus required maxLength={120} value={draft.title} onChange={event => setDraft(previous => ({ ...previous, title: event.target.value }))} placeholder="e.g. 5 lessons I learned this month"/></label>
+      <div className="calendar-form-grid">
+        <label>Publish date<input required type="date" value={draft.date} onChange={event => setDraft(previous => ({ ...previous, date: event.target.value }))}/></label>
+        <label>Format<select value={draft.format} onChange={event => setDraft(previous => ({ ...previous, format: event.target.value as CalendarFormat }))}><option>Long-form</option><option>Shorts</option><option>Live</option></select></label>
+        <label>Status<select value={draft.status} onChange={event => setDraft(previous => ({ ...previous, status: event.target.value as CalendarStatus }))}><option value="idea">Idea</option><option value="planned">Planned</option><option value="published">Published</option></select></label>
+      </div>
+      <label>Notes (optional)<textarea rows={2} maxLength={500} value={draft.notes} onChange={event => setDraft(previous => ({ ...previous, notes: event.target.value }))} placeholder="Outline, links, reminders, or production notes…"/></label>
+      <div className="calendar-editor-actions"><button type="button" className="calendar-cancel" onClick={() => setFormOpen(false)}>Cancel</button><button type="submit" className="calendar-save"><Save size={14}/> {editingId ? 'Save changes' : 'Save content'}</button></div>
+    </form>}
+    <div className="calendar-upcoming">
+      <div><span className="section-kicker">COMING UP</span><strong>Next planned content</strong></div>
+      {upcoming.length ? upcoming.map(entry => <button type="button" key={entry.id} onClick={() => { setSelectedDate(entry.date); const d = new Date(entry.date + 'T12:00:00'); setMonth(new Date(d.getFullYear(), d.getMonth(), 1)); }}>
+        <span>{new Date(entry.date + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span><strong>{entry.title}</strong><small>{entry.format} · {statusLabel(entry.status)}</small>
+      </button>) : <p>No upcoming ideas or planned uploads yet.</p>}
+    </div>
+    <p className="compare-disclaimer">Your calendar is saved in this browser only. It is not synced across devices, uploaded to CreatorIQ, or published to YouTube. Calendar status and dates are planning tools, not YouTube scheduling controls.</p>
+  </section>;
+}
+
 
 
 export default function App() {
@@ -712,8 +1010,8 @@ export default function App() {
         <VideoTitleLab channelTitle={channel.title} />
         <VideoDescriptionLab />
         <ChannelMilestoneTracker key={channel.channelId} channel={channel} />
-        <EngagementBreakdownAnalyzer channel={channel} />
         <VideoGrowthPerformanceAnalyzer channel={channel} />
+        <EngagementBreakdownAnalyzer channel={channel} />
 
         <section className="glass-panel signals-panel">
           <div className="section-heading"><div><span className="section-kicker">02 / PERFORMANCE DIAGNOSTICS</span><h3>Channel performance signals</h3></div><span className="section-note">DATA-DRIVEN OBSERVATIONS</span></div>
@@ -730,6 +1028,10 @@ export default function App() {
           </article>)}</div> : <div className="history-empty"><Activity size={22}/><strong>No repeated title topics detected yet.</strong><span>Patterns appear when a word occurs in at least two of the recent video titles returned by YouTube.</span></div>}
           <p className="compare-disclaimer">Exploratory keyword patterns from video titles only. They do not analyze video transcripts, thumbnails, audience intent, or semantic topic meaning. A repeated word is not proof that a topic caused higher views.</p>
         </section>
+
+        <ChannelHealthScore channel={channel} snapshots={channelHistory} />
+        <ContentStrategyAnalyzer channel={channel} />
+        <SmartContentCalendar />
 
         <section className="glass-panel rhythm-panel">
           <div className="section-heading"><div><span className="section-kicker">04 / PUBLISHING ACTIVITY</span><h3>Publishing rhythm</h3></div><span className="section-note">RECENT UPLOAD SAMPLE</span></div>
