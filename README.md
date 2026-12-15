@@ -157,3 +157,11 @@ The key is held in the browser page's React state and sent to the server only fo
 - Ranks up to five videos by combined likes and comments per 1,000 views when both public counts are available.
 - Uses separate eligible samples for likes and comments; hidden metrics are excluded rather than treated as zero.
 - Rates use current public lifetime counts, do not adjust for video age or impressions, and are not private YouTube Analytics engagement metrics or predictions.
+
+
+## Content Strategy Analyzer
+- Extracts repeated two- and three-word phrases from titles in the latest public upload sample.
+- Compares each phrase group's median lifetime views with the median across the full returned sample.
+- Shows public likes-plus-comments per 1,000 views only where both counts are visible.
+- Links back to matching uploads so each observation can be checked against its source videos.
+- Phrase comparisons require at least two matching uploads. They are exploratory title-based signals, not semantic topic analysis, search-demand estimates, causal conclusions, or forecasts. Views are lifetime totals and are not adjusted for video age.
