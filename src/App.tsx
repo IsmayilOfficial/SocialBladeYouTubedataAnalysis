@@ -608,6 +608,90 @@ function SmartContentCalendar() {
 
 
 
+
+function AdvancedReportBuilder({ channel, history }: { channel: ChannelAnalytics; history: ChannelSnapshot[] }) {
+  const [reportTitle, setReportTitle] = useState(channel.title + ' — CreatorIQ Report');
+  const [includeOverview, setIncludeOverview] = useState(true);
+  const [includePerformance, setIncludePerformance] = useState(true);
+  const [includeVideos, setIncludeVideos] = useState(true);
+  const [includeHistory, setIncludeHistory] = useState(true);
+  const [includeProfile, setIncludeProfile] = useState(false);
+
+  const selectedCount = [includeOverview, includePerformance, includeVideos, includeHistory, includeProfile].filter(Boolean).length;
+  const fileBase = reportTitle.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'creatoriq-report';
+
+  const buildReport = () => {
+    const sections: Record<string, unknown> = {};
+    if (includeOverview) sections.channelOverview = {
+      title: channel.title, channelId: channel.channelId, channelUrl: channel.channelUrl,
+      description: channel.description, customUrl: channel.customUrl, thumbnail: channel.thumbnail,
+      country: channel.country, publishedAt: channel.publishedAt, subscribers: channel.subscribers,
+      totalViews: channel.views, totalVideos: channel.videos,
+    };
+    if (includePerformance) sections.performanceSummary = {
+      recentVideoCount: channel.recentVideoCount, averageRecentViews: channel.averageRecentViews,
+      averageRecentLikes: channel.averageRecentLikes, averageRecentComments: channel.averageRecentComments,
+      recentEngagementRate: channel.recentEngagementRate, latestUploadAt: channel.latestUploadAt,
+      averageViewsPerVideo: channel.averageViewsPerVideo,
+    };
+    if (includeVideos) sections.recentVideos = channel.recentVideos.map(video => ({
+      title: video.title, publishedAt: video.publishedAt, views: video.views,
+      likes: video.likes, comments: video.comments, url: video.url,
+    }));
+    if (includeHistory) sections.savedSnapshots = history;
+    if (includeProfile) sections.publicProfileAudit = {
+      descriptionAvailable: Boolean(channel.description.trim()),
+      customUrlAvailable: Boolean(channel.customUrl?.trim()),
+      thumbnailAvailable: Boolean(channel.thumbnail),
+      countryAvailable: Boolean(channel.country?.trim()),
+      fieldsAvailable: [Boolean(channel.description.trim()), Boolean(channel.customUrl?.trim()), Boolean(channel.thumbnail), Boolean(channel.country?.trim())].filter(Boolean).length,
+      fieldsChecked: 4,
+    };
+    return {
+      reportTitle: reportTitle.trim() || 'CreatorIQ Channel Report',
+      generatedAt: new Date().toISOString(),
+      dataSource: 'YouTube Data API v3',
+      limitations: 'Public API data only. Hidden metrics are unavailable, and recent videos represent a limited sample rather than the full channel history.',
+      sections,
+    };
+  };
+
+  const exportJson = () => {
+    downloadFile(fileBase + '.json', JSON.stringify(buildReport(), null, 2), 'application/json;charset=utf-8');
+  };
+  const exportCsv = () => {
+    const report = buildReport();
+    const rows: (string | number | null)[][] = [
+      ['section', 'metric', 'value', 'publishedAt', 'views', 'likes', 'comments', 'url'],
+      ['report', 'title', report.reportTitle, '', '', '', '', ''],
+      ['report', 'generatedAt', report.generatedAt, '', '', '', '', ''],
+    ];
+    const sections = report.sections as Record<string, any>;
+    if (sections.channelOverview) Object.entries(sections.channelOverview).forEach(([key, value]) => rows.push(['channelOverview', key, value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value), '', '', '', '', '']));
+    if (sections.performanceSummary) Object.entries(sections.performanceSummary).forEach(([key, value]) => rows.push(['performanceSummary', key, value == null ? '' : String(value), '', '', '', '', '']));
+    if (Array.isArray(sections.recentVideos)) sections.recentVideos.forEach((video: RecentVideo) => rows.push(['recentVideos', video.title, '', video.publishedAt, video.views, video.likes, video.comments, video.url]));
+    if (Array.isArray(sections.savedSnapshots)) sections.savedSnapshots.forEach((snapshot: ChannelSnapshot) => rows.push(['savedSnapshots', 'channel totals', '', snapshot.capturedAt, snapshot.views, '', '', '']));
+    if (sections.publicProfileAudit) Object.entries(sections.publicProfileAudit).forEach(([key, value]) => rows.push(['publicProfileAudit', key, String(value), '', '', '', '', '']));
+    downloadFile(fileBase + '.csv', '\uFEFF' + rows.map(row => row.map(value => csvCell(value)).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
+  };
+
+  return <section className="glass-panel advanced-report-panel">
+    <div className="section-heading"><div><span className="section-kicker">REPORTING WORKSPACE</span><h3>Advanced Report Builder</h3><p className="muted-copy">Choose the data sections and export a focused channel report.</p></div><span className="advanced-report-count">{selectedCount}/5 <small>SECTIONS</small></span></div>
+    <label className="advanced-report-title">Report name<input value={reportTitle} maxLength={90} onChange={event => setReportTitle(event.target.value)} placeholder="My channel performance report"/></label>
+    <div className="advanced-report-options">
+      <label><input type="checkbox" checked={includeOverview} onChange={event => setIncludeOverview(event.target.checked)}/><span><strong>Channel overview</strong><small>Identity, public totals, profile details</small></span></label>
+      <label><input type="checkbox" checked={includePerformance} onChange={event => setIncludePerformance(event.target.checked)}/><span><strong>Performance summary</strong><small>Recent averages and engagement fields</small></span></label>
+      <label><input type="checkbox" checked={includeVideos} onChange={event => setIncludeVideos(event.target.checked)}/><span><strong>Recent video library</strong><small>Titles, dates, views, likes, comments, links</small></span></label>
+      <label><input type="checkbox" checked={includeHistory} onChange={event => setIncludeHistory(event.target.checked)}/><span><strong>Historical snapshots</strong><small>Saved channel totals from this browser</small></span></label>
+      <label><input type="checkbox" checked={includeProfile} onChange={event => setIncludeProfile(event.target.checked)}/><span><strong>Public profile audit</strong><small>Availability of four public profile fields</small></span></label>
+    </div>
+    <div className="advanced-report-footer"><span>{includeVideos ? channel.recentVideos.length + ' videos' : 'Videos excluded'} · {includeHistory ? history.length + ' snapshots' : 'History excluded'}</span><div><button type="button" className="export-button" disabled={!selectedCount} onClick={exportCsv}><Download size={14}/> Custom CSV</button><button type="button" className="advanced-report-json" disabled={!selectedCount} onClick={exportJson}><Download size={14}/> Custom JSON</button></div></div>
+    <p className="compare-disclaimer">Exports include only selected sections and data currently available to CreatorIQ. Hidden YouTube metrics are not reconstructed. Historical snapshots are stored in this browser and are included only when selected; exported files may contain channel information, so store and share them carefully.</p>
+  </section>;
+}
+
+
+
 export default function App() {
   const [apiKey, setApiKey] = useState('');
   const [showApiKey, setShowApiKey] = useState(false);
@@ -941,6 +1025,8 @@ export default function App() {
             </div>
           </div>
         </section>
+
+        <AdvancedReportBuilder channel={channel} history={channelHistory} />
 
         <section className="section-block">
           <div className="section-heading"><div><span className="section-kicker">01 / CHANNEL</span><h3>Channel overview</h3></div><span className="section-note">CURRENT PUBLIC TOTALS</span></div>
