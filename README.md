@@ -200,3 +200,10 @@ The key is held in the browser page's React state and sent to the server only fo
 - Compare the earliest and latest saved snapshot in the selected period for subscriber, lifetime-view, and published-video changes.
 - Export the channel's complete saved snapshot history as CSV from the browser.
 - Period changes are differences between saved lookup snapshots, not daily growth rates or forecasts. The history remains local to the current browser and is not uploaded.
+
+
+## Data Coverage & Availability
+- Shows the number of recent videos returned and the count of available upload dates, public likes, and public comments in that sample.
+- Shows whether the public subscriber count is available and how many optional public profile fields are populated.
+- Displays the number of channel-history snapshots saved locally in the current browser.
+- Missing or restricted fields are identified as unavailable, not treated as zero. Coverage describes the returned sample and does not imply access to private YouTube Analytics.
