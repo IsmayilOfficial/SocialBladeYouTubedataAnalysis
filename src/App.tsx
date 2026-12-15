@@ -88,7 +88,7 @@ export default function App() {
   const [comparisonFailures, setComparisonFailures] = useState<string[]>([]);
   const [compareLoading, setCompareLoading] = useState(false);
   const [compareError, setCompareError] = useState<string | null>(null);
-  const [snapshotHistory, setSnapshotHistory] = useState<SnapshotHistory>({});
+  const [snapshotHistory, setSnapshotHistory] = useState<SnapshotHistory>({});\n  const [historyLoaded, setHistoryLoaded] = useState(false);
 
   useEffect(() => {
     try {
