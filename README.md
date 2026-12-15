@@ -113,3 +113,10 @@ The key is held in the browser page's React state and sent to the server only fo
 - View share is calculated only across the selected videos, not against the channel's total views.
 - The panel defaults to the first two returned uploads and lets you change the selection; it does not make additional API requests.
 - Metrics are current public lifetime counts and are not adjusted for video age. The sample is limited to up to 25 recent uploads; this is not an all-time channel comparison.
+
+
+## Video View Outlier Insights
+- Calculates the median public view count across the currently returned recent uploads and highlights the three highest and lowest relative view counts.
+- Shows how many sampled videos are at least 1.5 times, or at most half, of the sample median.
+- Requires at least three recent uploads and a non-zero median to show relative comparisons.
+- Uses current public lifetime views and does not adjust for video age, topic, format, impressions, or promotion. These are descriptive signals, not quality judgments or causal explanations.
