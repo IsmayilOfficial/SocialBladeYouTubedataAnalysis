@@ -12,6 +12,7 @@ class ChannelReferenceTests(unittest.TestCase):
         self.assertEqual(_parse_channel_reference("@creator"), ("forHandle", "creator"))
         self.assertEqual(_parse_channel_reference("https://www.youtube.com/@creator/videos"), ("forHandle", "creator"))
         self.assertEqual(_parse_channel_reference("https://youtube.com/channel/UC123"), ("id", "UC123"))
+        self.assertEqual(_parse_channel_reference("https://youtube.com/c/CreatorName"), ("search", "CreatorName"))
 
     def test_rejects_non_youtube_url(self):
         with self.assertRaises(YouTubeAPIError):
