@@ -173,6 +173,39 @@ export default function App() {
       .sort((x, y) => y.averageViews - x.averageViews || y.count - x.count).slice(0, 6);
   }, [channel]);
 
+  const publishingRhythm = useMemo(() => {
+    if (!channel) return null;
+    const datedVideos = channel.recentVideos
+      .filter(video => video.publishedAt && Number.isFinite(new Date(video.publishedAt).getTime()))
+      .sort((left, right) => new Date(right.publishedAt!).getTime() - new Date(left.publishedAt!).getTime());
+    const monthCounts = new Map<string, number>();
+    datedVideos.forEach(video => {
+      const date = new Date(video.publishedAt!);
+      const key = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+      monthCounts.set(key, (monthCounts.get(key) ?? 0) + 1);
+    });
+    const months = Array.from({ length: 6 }, (_, index) => {
+      const date = new Date();
+      date.setUTCDate(1);
+      date.setUTCMonth(date.getUTCMonth() - (5 - index));
+      const key = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+      return { key, label: date.toLocaleDateString(undefined, { month: 'short', timeZone: 'UTC' }), count: monthCounts.get(key) ?? 0 };
+    });
+    const gaps = datedVideos.slice(0, -1).map((video, index) =>
+      (new Date(video.publishedAt!).getTime() - new Date(datedVideos[index + 1].publishedAt!).getTime()) / 86400000,
+    ).filter(gap => gap >= 0);
+    const sortedGaps = [...gaps].sort((left, right) => left - right);
+    const medianGap = sortedGaps.length
+      ? sortedGaps.length % 2
+        ? sortedGaps[Math.floor(sortedGaps.length / 2)]
+        : (sortedGaps[sortedGaps.length / 2 - 1] + sortedGaps[sortedGaps.length / 2]) / 2
+      : null;
+    const latestAge = datedVideos.length
+      ? Math.max(0, (Date.now() - new Date(datedVideos[0].publishedAt!).getTime()) / 86400000)
+      : null;
+    return { datedVideos, months, maxMonthCount: Math.max(...months.map(month => month.count), 1), medianGap, latestAge };
+  }, [channel]);
+
   const performanceSignals = useMemo(() => {
     if (!channel) return [];
     const signals: { label: string; value: string; detail: string; tone: 'positive' | 'neutral' | 'caution' }[] = [];
@@ -379,6 +412,30 @@ export default function App() {
             <span className="topic-frequency">{topic.count} matching uploads</span><strong>{topic.term}</strong><span>Average views: {formatNumber(topic.averageViews)}</span>
           </article>)}</div> : <div className="history-empty"><Activity size={22}/><strong>No repeated title topics detected yet.</strong><span>Patterns appear when a word occurs in at least two of the recent video titles returned by YouTube.</span></div>}
           <p className="compare-disclaimer">Exploratory keyword patterns from video titles only. They do not analyze video transcripts, thumbnails, audience intent, or semantic topic meaning. A repeated word is not proof that a topic caused higher views.</p>
+        </section>
+
+        <section className="glass-panel rhythm-panel">
+          <div className="section-heading"><div><span className="section-kicker">04 / PUBLISHING ACTIVITY</span><h3>Publishing rhythm</h3></div><span className="section-note">RECENT UPLOAD SAMPLE</span></div>
+          {publishingRhythm && publishingRhythm.datedVideos.length ? <>
+            <div className="rhythm-summary">
+              <article><span>Median gap between uploads</span><strong>{publishingRhythm.medianGap == null ? '—' : `${publishingRhythm.medianGap < 1 ? '<1' : Math.round(publishingRhythm.medianGap)} days`}</strong><small>Across consecutive dated uploads</small></article>
+              <article><span>Days since latest upload</span><strong>{publishingRhythm.latestAge == null ? '—' : `${Math.floor(publishingRhythm.latestAge)} days`}</strong><small>Based on the latest returned date</small></article>
+              <article><span>Dated uploads analyzed</span><strong>{publishingRhythm.datedVideos.length}</strong><small>From the recent YouTube sample</small></article>
+            </div>
+            <div className="rhythm-months" aria-label="Upload counts by month for the last six calendar months">
+              {publishingRhythm.months.map(month => <div className="rhythm-month" key={month.key}>
+                <div className="rhythm-month-track"><span style={{height: `${Math.max(5, month.count / publishingRhythm.maxMonthCount * 100)}%`}} /></div>
+                <strong>{month.count}</strong><small>{month.label}</small>
+              </div>)}
+            </div>
+            <div className="rhythm-recent">
+              <span className="section-kicker">LATEST DATED UPLOADS</span>
+              {publishingRhythm.datedVideos.slice(0, 5).map(video => <a href={video.url} target="_blank" rel="noreferrer" key={video.videoId}>
+                <span>{formatDate(video.publishedAt)}</span><strong>{video.title}</strong><ExternalLink size={13}/>
+              </a>)}
+            </div>
+          </> : <div className="history-empty"><CalendarDays size={22}/><strong>No dated uploads available.</strong><span>Publishing rhythm appears when YouTube returns publication dates for recent videos.</span></div>}
+          <p className="compare-disclaimer">Monthly counts and upload intervals use only the recent videos returned by YouTube (up to 25), not the channel's complete publishing history. This view describes observed activity and does not prescribe an ideal schedule.</p>
         </section>
 
         <section className="glass-panel history-panel">
