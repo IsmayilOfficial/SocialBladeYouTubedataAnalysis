@@ -310,6 +310,45 @@ function EngagementBreakdownAnalyzer({ channel }: { channel: ChannelAnalytics })
 }
 
 
+
+function VideoGrowthPerformanceAnalyzer({ channel }: { channel: ChannelAnalytics }) {
+  const analyzed = channel.recentVideos.flatMap(video => {
+    if (!video.publishedAt) return [];
+    const published = new Date(video.publishedAt).getTime();
+    if (!Number.isFinite(published) || published > Date.now()) return [];
+    const ageDays = Math.max(1, (Date.now() - published) / 86400000);
+    return [{ ...video, ageDays, viewsPerDay: video.views / ageDays }];
+  });
+  const rates = analyzed.map(video => video.viewsPerDay).sort((a,b)=>a-b);
+  const middle = Math.floor(rates.length / 2);
+  const medianRate = rates.length ? (rates.length % 2 ? rates[middle] : (rates[middle-1]+rates[middle])/2) : 0;
+  const ranked = [...analyzed].sort((a,b)=>b.viewsPerDay-a.viewsPerDay);
+  const averageRate = analyzed.length ? analyzed.reduce((sum,v)=>sum+v.viewsPerDay,0)/analyzed.length : 0;
+  const fmt = (value:number) => new Intl.NumberFormat('en-US',{maximumFractionDigits:1}).format(value);
+  const rows = (videos:typeof ranked,label:string) => <div className="video-growth-list">
+    <div className="video-growth-list-heading"><strong>{label}</strong><span>Lifetime views divided by elapsed days</span></div>
+    {videos.map(video => <a className="video-growth-row" href={video.url} target="_blank" rel="noreferrer" key={video.videoId}>
+      {video.thumbnail ? <img src={video.thumbnail} alt="" /> : <span className="video-growth-thumb"><Video size={16}/></span>}
+      <span className="video-growth-copy"><strong>{video.title}</strong><small>{formatNumber(video.views)} views · {Math.floor(video.ageDays)} days since upload</small></span>
+      <span className="video-growth-rate"><strong>{fmt(video.viewsPerDay)}</strong><small>views/day</small></span>
+      <span className="video-growth-relative">{medianRate > 0 ? ((video.viewsPerDay/medianRate).toFixed(1)+'× median') : '—'}</span>
+    </a>)}
+  </div>;
+  return <section className="glass-panel video-growth-panel">
+    <div className="section-heading"><div><span className="section-kicker">07 / VIDEO LIFECYCLE ANALYSIS</span><h3>Video Growth &amp; Performance Analyzer</h3><p className="muted-copy">Compare public lifetime views against upload age to reduce the bias toward older videos.</p></div><span className="section-note">AGE-ADJUSTED SAMPLE</span></div>
+    {analyzed.length ? <>
+      <div className="video-growth-summary">
+        <article><span>Analyzed uploads</span><strong>{analyzed.length}</strong><small>With a valid published date</small></article>
+        <article><span>Median lifetime views / day</span><strong>{fmt(medianRate)}</strong><small>Middle rate in this returned sample</small></article>
+        <article><span>Average lifetime views / day</span><strong>{fmt(averageRate)}</strong><small>Mean across analyzed uploads</small></article>
+      </div>
+      <div className="video-growth-columns">{rows(ranked.slice(0,5),'Highest age-adjusted rate')}{rows([...ranked].reverse().slice(0,5),'Lowest age-adjusted rate')}</div>
+      <p className="compare-disclaimer">Views per day is a lifetime average (current public views divided by elapsed days), not measured daily growth or a prediction. It does not account for impressions, retention, promotion, audience size, or changes in view velocity. Results cover only the latest videos returned by YouTube.</p>
+    </> : <div className="history-empty"><Activity size={22}/><strong>No videos with usable upload dates are available.</strong><span>Refresh the channel data or try another channel.</span></div>}
+  </section>;
+}
+
+
 export default function App() {
   const [apiKey, setApiKey] = useState('');
   const [showApiKey, setShowApiKey] = useState(false);
@@ -674,6 +713,7 @@ export default function App() {
         <VideoDescriptionLab />
         <ChannelMilestoneTracker key={channel.channelId} channel={channel} />
         <EngagementBreakdownAnalyzer channel={channel} />
+        <VideoGrowthPerformanceAnalyzer channel={channel} />
 
         <section className="glass-panel signals-panel">
           <div className="section-heading"><div><span className="section-kicker">02 / PERFORMANCE DIAGNOSTICS</span><h3>Channel performance signals</h3></div><span className="section-note">DATA-DRIVEN OBSERVATIONS</span></div>
