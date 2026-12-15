@@ -237,7 +237,7 @@ function ChannelMilestoneTracker({ channel }: { channel: ChannelAnalytics }) {
     <div className="milestone-grid">
       {metrics.map(metric => {
         const target = Number(goals[metric.key]);
-        const hasGoal = goals[metric.key].trim() !== '' && Number.isFinite(target) && target > 0;
+        const hasGoal = goals[metric.key].trim() !== '' && Number.isSafeInteger(target) && target > 0;
         const current = metric.current ?? 0;
         const progress = hasGoal && metric.available ? Math.min(100, (current / target) * 100) : 0;
         const remaining = hasGoal && metric.available ? Math.max(0, target - current) : null;
@@ -622,7 +622,7 @@ export default function App() {
 
         <VideoTitleLab channelTitle={channel.title} />
         <VideoDescriptionLab />
-        <ChannelMilestoneTracker channel={channel} />
+        <ChannelMilestoneTracker key={channel.channelId} channel={channel} />
 
         <section className="glass-panel signals-panel">
           <div className="section-heading"><div><span className="section-kicker">02 / PERFORMANCE DIAGNOSTICS</span><h3>Channel performance signals</h3></div><span className="section-note">DATA-DRIVEN OBSERVATIONS</span></div>
