@@ -88,19 +88,22 @@ export default function App() {
   const [comparisonFailures, setComparisonFailures] = useState<string[]>([]);
   const [compareLoading, setCompareLoading] = useState(false);
   const [compareError, setCompareError] = useState<string | null>(null);
-  const [snapshotHistory, setSnapshotHistory] = useState<SnapshotHistory>({});\n  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [snapshotHistory, setSnapshotHistory] = useState<SnapshotHistory>({});
+  const [historyLoaded, setHistoryLoaded] = useState(false);
 
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem('creatoriq.channelSnapshots.v1');
       if (saved) setSnapshotHistory(JSON.parse(saved) as SnapshotHistory);
     } catch { /* Browser storage may be unavailable; live analytics still work. */ }
+    finally { setHistoryLoaded(true); }
   }, []);
 
   useEffect(() => {
+    if (!historyLoaded) return;
     try { window.localStorage.setItem('creatoriq.channelSnapshots.v1', JSON.stringify(snapshotHistory)); }
     catch { /* Storage quota or privacy settings must not block channel lookups. */ }
-  }, [snapshotHistory]);
+  }, [snapshotHistory, historyLoaded]);
 
   const recordSnapshot = (item: ChannelAnalytics) => {
     setSnapshotHistory(previous => {
