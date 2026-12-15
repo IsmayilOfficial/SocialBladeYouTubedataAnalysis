@@ -193,3 +193,10 @@ The key is held in the browser page's React state and sent to the server only fo
 - Topic suggestions are derived from recurring words in the recent public video-title sample already loaded by the app.
 - Copy a title or save it as an Idea in the Smart Content Calendar (default target date: seven days ahead).
 - The generator is template-based and runs locally; it is not a generative AI service and does not query search volume, transcripts, audience demographics, or private YouTube Analytics.
+
+
+## Channel growth history controls
+- Filter browser-local channel snapshots to the last 7, 30, or 90 days, or view all saved history.
+- Compare the earliest and latest saved snapshot in the selected period for subscriber, lifetime-view, and published-video changes.
+- Export the channel's complete saved snapshot history as CSV from the browser.
+- Period changes are differences between saved lookup snapshots, not daily growth rates or forecasts. The history remains local to the current browser and is not uploaded.

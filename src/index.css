@@ -421,3 +421,17 @@ a.engagement-breakdown-row:hover{background:rgba(130,145,255,.07)}
 .idea-feedback{margin-top:7px;color:var(--accent);font-size:8px}
 @media(max-width:850px){.idea-generator-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.idea-generator-panel{padding:20px 15px}.idea-generator-grid{grid-template-columns:1fr}.idea-generator-controls{grid-template-columns:1fr 1fr}.idea-generator-controls>button{grid-column:1/-1}}
+
+
+/* Channel growth history controls */
+.history-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:18px 0 20px;flex-wrap:wrap}
+.history-range-control{display:inline-flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--line);border-radius:13px;background:var(--input)}
+.history-range-control button{min-width:48px;padding:8px 12px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.6px;transition:.18s}
+.history-range-control button:hover{color:var(--text);border-color:var(--line)}
+.history-range-control button.is-active{color:var(--text);border-color:rgba(145,157,255,.38);background:linear-gradient(135deg,rgba(125,143,255,.24),rgba(174,128,255,.17));box-shadow:inset 0 1px rgba(255,255,255,.12)}
+.history-change-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 20px}
+.history-change-grid article{min-width:0;padding:15px 16px;border:1px solid var(--line);border-radius:16px;background:var(--glass-strong)}
+.history-change-grid article>span,.history-change-grid article>small{display:block;color:var(--muted);font-size:10px}
+.history-change-grid article>strong{display:block;margin:7px 0 4px;font-size:clamp(19px,2vw,25px);letter-spacing:-.6px;font-variant-numeric:tabular-nums}
+.history-change-grid article>strong.is-positive{color:#55d6a1}
+@media(max-width:640px){.history-toolbar{align-items:stretch}.history-range-control{width:100%;justify-content:space-between}.history-range-control button{flex:1}.history-toolbar>.export-button{justify-content:center}.history-change-grid{grid-template-columns:1fr}.history-change-grid article{padding:13px 14px}}

@@ -758,6 +758,7 @@ export default function App() {
   const [snapshotHistory, setSnapshotHistory] = useState<SnapshotHistory>({});
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [selectedVideoIds, setSelectedVideoIds] = useState<string[]>([]);
+  const [historyRange, setHistoryRange] = useState<'7d' | '30d' | '90d' | 'all'>('all');
 
   useEffect(() => {
     try {
@@ -823,6 +824,28 @@ export default function App() {
     };
   }, [channel]);
   const channelHistory = channel ? snapshotHistory[channel.channelId] ?? [] : [];
+  const visibleChannelHistory = useMemo(() => {
+    if (historyRange === 'all') return channelHistory;
+    const days = historyRange === '7d' ? 7 : historyRange === '30d' ? 30 : 90;
+    const cutoff = Date.now() - days * 86400000;
+    return channelHistory.filter(snapshot => {
+      const capturedAt = new Date(snapshot.capturedAt).getTime();
+      return Number.isFinite(capturedAt) && capturedAt >= cutoff;
+    });
+  }, [channelHistory, historyRange]);
+  const historyChange = useMemo(() => {
+    if (visibleChannelHistory.length < 2) return null;
+    const first = visibleChannelHistory[0];
+    const latest = visibleChannelHistory[visibleChannelHistory.length - 1];
+    const delta = (current: number | null, previous: number | null) =>
+      current == null || previous == null ? null : current - previous;
+    return {
+      subscribers: delta(latest.subscribers, first.subscribers),
+      views: delta(latest.views, first.views),
+      videos: delta(latest.videos, first.videos),
+    };
+  }, [visibleChannelHistory]);
+
   const comparedVideos = channel ? channel.recentVideos.filter(video => selectedVideoIds.includes(video.videoId)) : [];
   const comparedViewsTotal = comparedVideos.reduce((sum, video) => sum + video.views, 0);
   const bestComparedVideo = comparedVideos.length ? [...comparedVideos].sort((a, b) => b.views - a.views)[0] : null;
@@ -1167,18 +1190,42 @@ export default function App() {
         </section>
 
         <section className="glass-panel history-panel">
-          <div className="section-heading"><div><span className="section-kicker">02 / HISTORICAL INTELLIGENCE</span><h3>Channel growth history</h3></div><span className="section-note">YOUR SAVED SNAPSHOTS</span></div>
-          {channelHistory.length >= 2 ? <div className="history-content">
-            <div className="history-stat-row">
-              <div><span>First recorded</span><strong>{formatDate(channelHistory[0].capturedAt)}</strong></div>
-              <div><span>Latest recorded</span><strong>{formatDate(channelHistory[channelHistory.length - 1].capturedAt)}</strong></div>
-              <div><span>Snapshots</span><strong>{channelHistory.length}</strong></div>
+          <div className="section-heading">
+            <div><span className="section-kicker">02 / HISTORICAL INTELLIGENCE</span><h3>Channel growth history</h3><p className="muted-copy">Review saved public totals and compare change across a selected period.</p></div>
+            <span className="section-note">YOUR SAVED SNAPSHOTS</span>
+          </div>
+          <div className="history-toolbar">
+            <div className="history-range-control" role="group" aria-label="History date range">
+              {([{value:'7d',label:'7D'},{value:'30d',label:'30D'},{value:'90d',label:'90D'},{value:'all',label:'All'}] as const).map(option =>
+                <button type="button" key={option.value} className={historyRange === option.value ? 'is-active' : ''} aria-pressed={historyRange === option.value} onClick={() => setHistoryRange(option.value)}>{option.label}</button>
+              )}
             </div>
-            {channelHistory.some(s => s.subscribers != null) && <TrendLine title="Subscriber count" values={channelHistory.filter(s => s.subscribers != null).map(s => s.subscribers as number)} formatter={formatNumber}/>}
-            <TrendLine title="Lifetime channel views" values={channelHistory.map(s => s.views)} formatter={formatNumber}/>
-            <TrendLine title="Published videos" values={channelHistory.map(s => s.videos)} formatter={formatNumber}/>
-          </div> : <div className="history-empty"><Activity size={22}/><strong>{channelHistory.length === 1 ? 'Your first snapshot is saved.' : 'Start building a channel timeline.'}</strong><span>Each successful lookup saves public totals in this browser. Run another lookup later to see changes over time. Your API key is never stored with these snapshots.</span></div>}
-          <p className="compare-disclaimer">History begins when you use CreatorIQ and is stored locally in this browser. It cannot reconstruct data from before your first snapshot. Clearing browser storage removes this history.</p>
+            <button type="button" className="export-button" onClick={() => {
+              const rows = [
+                ['capturedAt','subscribers','lifetimeViews','publishedVideos'],
+                ...channelHistory.map(snapshot => [snapshot.capturedAt, snapshot.subscribers ?? '', snapshot.views, snapshot.videos]),
+              ];
+              const csv = rows.map(row => row.map(value => csvCell(value)).join(',')).join('\\r\\n');
+              downloadFile(`creatoriq-${channel?.channelId ?? 'channel'}-history.csv`, `\\uFEFF${csv}`, 'text/csv;charset=utf-8');
+            }} disabled={!channelHistory.length}><Download size={13}/> Export history</button>
+          </div>
+          {visibleChannelHistory.length >= 2 ? <div className="history-content">
+            <div className="history-stat-row">
+              <div><span>First in period</span><strong>{formatDate(visibleChannelHistory[0].capturedAt)}</strong></div>
+              <div><span>Latest in period</span><strong>{formatDate(visibleChannelHistory[visibleChannelHistory.length - 1].capturedAt)}</strong></div>
+              <div><span>Snapshots in period</span><strong>{visibleChannelHistory.length}</strong></div>
+            </div>
+            <div className="history-change-grid">
+              {([{key:'subscribers',label:'Subscriber change'},{key:'views',label:'View change'},{key:'videos',label:'Video change'}] as const).map(metric => {
+                const value = historyChange?.[metric.key] ?? null;
+                return <article key={metric.key}><span>{metric.label}</span><strong className={value != null && value > 0 ? 'is-positive' : ''}>{value == null ? '—' : `${value > 0 ? '+' : ''}${formatNumber(value)}`}</strong><small>First to latest saved snapshot</small></article>;
+              })}
+            </div>
+            {visibleChannelHistory.some(snapshot => snapshot.subscribers != null) && <TrendLine title="Subscriber count" values={visibleChannelHistory.filter(snapshot => snapshot.subscribers != null).map(snapshot => snapshot.subscribers as number)} formatter={formatNumber}/>}
+            <TrendLine title="Lifetime channel views" values={visibleChannelHistory.map(snapshot => snapshot.views)} formatter={formatNumber}/>
+            <TrendLine title="Published videos" values={visibleChannelHistory.map(snapshot => snapshot.videos)} formatter={formatNumber}/>
+          </div> : <div className="history-empty"><Activity size={22}/><strong>{visibleChannelHistory.length === 1 ? 'One snapshot in this period.' : channelHistory.length ? 'No snapshots in this period yet.' : 'Start building a channel timeline.'}</strong><span>{visibleChannelHistory.length === 1 ? 'Run another lookup later to compare changes.' : 'Each successful lookup saves public totals in this browser. Choose a wider period or run another lookup later. Your API key is never stored with these snapshots.'}</span></div>}
+          <p className="compare-disclaimer">Changes compare the earliest and latest saved snapshots in the selected period; they are not daily growth rates. History is stored locally in this browser, begins with your first lookup, and cannot reconstruct earlier statistics. Export creates a CSV on your device.</p>
         </section>
 
         <section className="glass-panel video-insights-panel">
