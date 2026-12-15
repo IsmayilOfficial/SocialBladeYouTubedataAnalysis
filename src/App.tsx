@@ -71,12 +71,55 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [channel, setChannel] = useState<ChannelAnalytics | null>(null);
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [competitorReferences, setCompetitorReferences] = useState('');
+  const [competitors, setCompetitors] = useState<ChannelAnalytics[]>([]);
+  const [comparisonFailures, setComparisonFailures] = useState<string[]>([]);
+  const [compareLoading, setCompareLoading] = useState(false);
+  const [compareError, setCompareError] = useState<string | null>(null);
 
   const bars = useMemo(() => {
     if (!channel?.recentVideos.length) return [];
     const max = Math.max(...channel.recentVideos.map(v => v.views), 1);
     return channel.recentVideos.slice(0, 8).map(v => ({ ...v, width: Math.max(3, v.views / max * 100) }));
   }, [channel]);
+
+  const analyzeCompetitors = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const references = [...new Set(competitorReferences.split(/[\n,;]+/).map(value => value.trim()).filter(Boolean))];
+    if (references.length < 2) {
+      setCompareError('Enter at least two channel handles, IDs, or URLs to compare.');
+      return;
+    }
+    if (references.length > 5) {
+      setCompareError('Compare up to five channels at a time to help control API quota usage.');
+      return;
+    }
+    setCompareLoading(true);
+    setCompareError(null);
+    setCompetitors([]);
+    setComparisonFailures([]);
+    const successful: ChannelAnalytics[] = [];
+    const failed: string[] = [];
+    for (const channelReference of references) {
+      try {
+        const response = await fetch('/api/youtube/channel', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ apiKey: apiKey.trim(), reference: channelReference }),
+          signal: AbortSignal.timeout(35000),
+        });
+        const payload = await readApiResponse(response);
+        if (payload.channel) successful.push(payload.channel);
+        setCompetitors([...successful]);
+      } catch {
+        failed.push(channelReference);
+      }
+      setComparisonFailures([...failed]);
+    }
+    setCompareLoading(false);
+    if (!successful.length) setCompareError('No channels could be analyzed. Check the references and your API key, then try again.');
+    else if (successful.length < 2) setCompareError('Only one channel was found. Add another valid channel to compare.');
+  };
 
   const analyzeChannel = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -137,6 +180,41 @@ export default function App() {
           </button>
         </form>
         <div className="privacy-note"><ShieldCheck size={15}/> Your key is used for this lookup only. It is not saved to storage or GitHub; refreshing clears it.</div>
+      </section>
+
+      <section className="glass-panel compare-panel">
+        <div className="compare-intro">
+          <div><span className="section-kicker">CREATORIQ / COMPETITIVE RESEARCH</span><h2>Competitor intelligence</h2><p>Compare public channel size and recent video performance side by side.</p></div>
+          <div className="compare-icon"><Users size={22}/></div>
+        </div>
+        <form className="compare-form" onSubmit={analyzeCompetitors}>
+          <div className="field compare-input-field">
+            <label htmlFor="competitor-references">CHANNELS TO COMPARE · 2–5 CHANNELS</label>
+            <div className="input-wrap compare-input-wrap"><Users size={17}/><input id="competitor-references" value={competitorReferences} onChange={e => setCompetitorReferences(e.target.value)} placeholder="@channelone, @channeltwo, @channelthree" /></div>
+            <span className="compare-hint">Separate handles, channel IDs, or YouTube URLs with commas or new lines. Exact handles use less API quota than channel-name searches.</span>
+          </div>
+          <button className="analyze-button compare-button" type="submit" disabled={compareLoading || !apiKey.trim() || !competitorReferences.trim()}>
+            {compareLoading ? <LoaderCircle className="spin" size={18}/> : <BarChart3 size={18}/>}
+            {compareLoading ? 'Comparing…' : 'Compare channels'}
+          </button>
+        </form>
+        {!apiKey.trim() && <p className="compare-hint compare-key-hint"><KeyRound size={14}/> Enter your YouTube API key above to enable competitor analysis.</p>}
+        {compareError && <div className="compare-message" role="status">{compareError}</div>}
+        {compareLoading && <div className="compare-progress">Analyzing channels one at a time to reduce request spikes… {competitors.length} completed.</div>}
+        {comparisonFailures.length > 0 && <div className="compare-message">Could not find: {comparisonFailures.join(', ')}</div>}
+        {competitors.length > 0 && <div className="comparison-results">
+          <div className="comparison-summary">
+            <div><span className="section-kicker">LIVE COMPARISON</span><strong>{competitors.length} channels analyzed</strong></div>
+            <span className="count-chip">SORTED BY RECENT AVERAGE VIEWS</span>
+          </div>
+          <div className="table-scroll"><table className="comparison-table"><thead><tr><th>CHANNEL</th><th>SUBSCRIBERS</th><th>TOTAL VIEWS</th><th>VIDEOS</th><th>AVG. RECENT VIEWS</th><th>ENGAGEMENT</th><th>LATEST UPLOAD</th></tr></thead><tbody>
+            {[...competitors].sort((a,b)=>(b.averageRecentViews ?? -1)-(a.averageRecentViews ?? -1)).map((item,index)=><tr key={item.channelId}>
+              <td><a className="competitor-name" href={item.channelUrl} target="_blank" rel="noreferrer">{item.thumbnail && <img src={item.thumbnail} alt=""/>}<span>{item.title}{index===0 && <small>TOP RECENT REACH</small>}</span><ExternalLink size={12}/></a></td>
+              <td>{item.subscribers == null ? 'Hidden' : formatNumber(item.subscribers)}</td><td>{formatNumber(item.views)}</td><td>{formatNumber(item.videos)}</td><td><strong>{formatNumber(item.averageRecentViews)}</strong></td><td>{item.recentEngagementRate == null ? '—' : item.recentEngagementRate + '%'}</td><td>{formatDate(item.latestUploadAt)}</td>
+            </tr>)}
+          </tbody></table></div>
+          <p className="compare-disclaimer">This is a snapshot comparison, not a subscriber-growth ranking. YouTube Data API v3 provides current public totals, not historical daily channel totals. Recent average views are based on up to 10 latest uploads.</p>
+        </div>}
       </section>
 
       {error && <div className="error-banner" role="alert"><AlertCircle size={19}/><div><strong>We couldn't complete that lookup</strong><span>{error}</span></div></div>}
