@@ -129,6 +129,12 @@ The key is held in the browser page's React state and sent to the server only fo
 - Uses current public lifetime views and does not adjust for video age, topic, format, impressions, or promotion. These are descriptive signals, not quality judgments or causal explanations.
 
 
+## SEO Assistant improvements
+- Add optional primary topic phrase checks to the Video Title Lab and Video Description Lab.
+- Review title length, readability, useful framing, hashtag density, punctuation, and whether the selected phrase appears naturally.
+- Copy title and description drafts; preserve the description and its topic phrase in browser-local storage.
+- These are editorial checks only. They do not measure search demand, determine YouTube ranking factors, or predict views.
+
 ## Video Title Lab
 - Provides an interactive title draft field with a live character counter and a simple YouTube-style text preview.
 - Checks the 100-character title limit, word count, hashtag count, and repeated punctuation patterns.
