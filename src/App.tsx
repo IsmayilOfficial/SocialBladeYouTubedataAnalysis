@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle, BarChart3, Copy, Trash2, CalendarDays, CheckCircle2, ExternalLink, Eye, EyeOff,
   KeyRound, LoaderCircle, MessageCircle, Moon, Search, ShieldCheck, Sun,
-  ThumbsUp, TrendingUp, Users, Video, Activity, Download, ChevronLeft, ChevronRight, Plus, Pencil, Save, X,
+  ThumbsUp, TrendingUp, Users, Video, Activity, Download, ChevronLeft, ChevronRight, Plus, Pencil, Save, X, Sparkles, Lightbulb,
 } from 'lucide-react';
 
 type RecentVideo = {
@@ -493,6 +493,17 @@ function SmartContentCalendar() {
     catch { /* Calendar remains usable for this session if browser storage is unavailable. */ }
   }, [entries]);
 
+  useEffect(() => {
+    const syncCalendar = () => {
+      try {
+        const saved = window.localStorage.getItem('creatoriq.contentCalendar.v1');
+        if (saved) setEntries(JSON.parse(saved) as CalendarEntry[]);
+      } catch { /* Ignore malformed or unavailable browser storage. */ }
+    };
+    window.addEventListener('creatoriq-calendar-update', syncCalendar);
+    return () => window.removeEventListener('creatoriq-calendar-update', syncCalendar);
+  }, []);
+
   const calendarDays = useMemo(() => {
     const first = new Date(month.getFullYear(), month.getMonth(), 1);
     const offset = (first.getDay() + 6) % 7;
@@ -603,6 +614,90 @@ function SmartContentCalendar() {
       </button>) : <p>No upcoming ideas or planned uploads yet.</p>}
     </div>
     <p className="compare-disclaimer">Your calendar is saved in this browser only. It is not synced across devices, uploaded to CreatorIQ, or published to YouTube. Calendar status and dates are planning tools, not YouTube scheduling controls.</p>
+  </section>;
+}
+
+
+
+
+function VideoIdeaGenerator({ channel }: { channel: ChannelAnalytics }) {
+  const [format, setFormat] = useState<CalendarFormat>('Long-form');
+  const [angle, setAngle] = useState('Educational');
+  const [topic, setTopic] = useState('auto');
+  const [refresh, setRefresh] = useState(0);
+  const [savedId, setSavedId] = useState<string | null>(null);
+
+  const topics = useMemo(() => {
+    const stop = new Set(['about','after','again','also','been','best','better','between','could','does','dont','from','have','here','into','just','more','most','myself','never','only','other','over','really','should','some','than','that','their','them','then','there','these','they','this','through','tips','very','what','when','where','which','while','with','would','your','youtube','video','videos','channel','shorts','how','why','the','and','for','you','are','was','will','can','not','all','new','one','get','make','made','day','days','part']);
+    const counts = new Map<string, number>();
+    channel.recentVideos.forEach(video => {
+      const words = video.title.toLowerCase().replace(/[^a-z0-9\\s]/g, ' ').split(/\\s+/).filter(word => word.length > 3 && !stop.has(word));
+      words.forEach(word => counts.set(word, (counts.get(word) ?? 0) + 1));
+    });
+    const repeated = [...counts.entries()].filter(([, count]) => count >= 2).sort((a, b) => b[1] - a[1]).map(([word]) => word);
+    const unique = [...new Set([...repeated, ...[...counts.entries()].sort((a,b) => b[1]-a[1]).map(([word]) => word)])];
+    return unique.slice(0, 8).map(word => word.charAt(0).toUpperCase() + word.slice(1));
+  }, [channel.recentVideos]);
+
+  const selectedTopic = topic === 'auto' ? (topics[refresh % Math.max(1, topics.length)] ?? channel.title) : topic;
+  const ideas = useMemo(() => {
+    const subject = selectedTopic || channel.title;
+    const templates = angle === 'Story'
+      ? ['The story behind ' + subject + ' — what really happened', 'I almost gave up on ' + subject + ' until this happened', 'What ' + subject + ' taught me about starting over', 'The biggest lesson I learned from ' + subject]
+      : angle === 'Challenge'
+      ? ['I tried ' + subject + ' for 7 days — here are the results', 'Can I improve ' + subject + ' in one week?', 'I tested 3 ways to approach ' + subject, 'The 30-day ' + subject + ' challenge: honest results']
+      : angle === 'Curiosity'
+      ? ['The truth about ' + subject + ' nobody explains', '5 surprising things about ' + subject, 'What most people get wrong about ' + subject, 'I wish I knew this before ' + subject]
+      : ['A beginner’s guide to ' + subject, '5 practical ways to improve ' + subject, subject + ': 7 mistakes to avoid, ' + 'What actually works for ' + subject + ' in 2027'];
+    const shortTemplates = ['Stop doing this with ' + subject, 'One ' + subject + ' tip you can use today', 'The biggest ' + subject + ' mistake', 'Try this before you give up on ' + subject, 'Nobody tells beginners this about ' + subject];
+    const titles = format === 'Shorts' ? shortTemplates : format === 'Live' ? ['Let’s talk about ' + subject + ' — live Q&A', 'Answering your biggest questions about ' + subject, 'Behind the scenes: ' + subject] : templates;
+    return titles.map((title, index) => ({
+      title,
+      hook: format === 'Shorts' ? 'Open with the key insight in the first 2 seconds, then show one example.' : angle === 'Story' ? 'Start with a specific moment, explain the turning point, and end with the lesson.' : angle === 'Challenge' ? 'Set a clear goal, show the process, and share an honest result.' : 'Lead with the viewer problem, give concrete steps, and support each point with an example.',
+      index,
+    }));
+  }, [selectedTopic, angle, format, channel.title, refresh]);
+
+  const saveToCalendar = (title: string, id: string) => {
+    try {
+      const saved = window.localStorage.getItem('creatoriq.contentCalendar.v1');
+      const entries = saved ? JSON.parse(saved) as CalendarEntry[] : [];
+      const duplicate = entries.some(entry => entry.title.toLowerCase() === title.toLowerCase() && entry.status !== 'published');
+      if (duplicate) { setSavedId('duplicate-' + id); return; }
+      const date = new Date();
+      date.setDate(date.getDate() + 7);
+      entries.push({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+        title, date: localDateKey(date), status: 'idea', format, notes: 'Generated from channel title patterns. Refine the hook and outline before production.',
+      });
+      window.localStorage.setItem('creatoriq.contentCalendar.v1', JSON.stringify(entries));
+      window.dispatchEvent(new Event('creatoriq-calendar-update'));
+      setSavedId(id);
+    } catch { setSavedId('storage-error'); }
+  };
+
+  return <section className="glass-panel idea-generator-panel">
+    <div className="section-heading">
+      <div><span className="section-kicker">CREATOR WORKSPACE</span><h3>Video Idea Generator</h3><p className="muted-copy">Turn your channel’s recurring title topics into fresh video concepts.</p></div>
+      <span className="idea-generator-icon"><Sparkles size={19}/></span>
+    </div>
+    <div className="idea-generator-controls">
+      <label>Topic<select value={topic} onChange={event => { setTopic(event.target.value); setSavedId(null); }}><option value="auto">Use channel topics automatically</option>{topics.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
+      <label>Content format<select value={format} onChange={event => { setFormat(event.target.value as CalendarFormat); setSavedId(null); }}><option>Long-form</option><option>Shorts</option><option>Live</option></select></label>
+      <label>Creative angle<select value={angle} onChange={event => { setAngle(event.target.value); setSavedId(null); }}><option>Educational</option><option>Story</option><option>Challenge</option><option>Curiosity</option></select></label>
+      <button type="button" onClick={() => { setRefresh(value => value + 1); setSavedId(null); }}><Sparkles size={14}/> Refresh ideas</button>
+    </div>
+    <div className="idea-source-note"><Lightbulb size={14}/><span>{topics.length ? 'Topic suggestions are derived from words in ' + channel.recentVideos.length + ' recent public video titles.' : 'No clear repeated topics found; suggestions use your channel name as a starting point.'}</span></div>
+    <div className="idea-generator-grid">{ideas.map(idea => <article className="generated-idea-card" key={idea.index + '-' + idea.title}>
+      <span className="idea-number">IDEA 0{idea.index + 1}</span><strong>{idea.title}</strong><p>{idea.hook}</p>
+      <div className="generated-idea-actions">
+        <button type="button" onClick={() => { void navigator.clipboard?.writeText(idea.title); setSavedId('copied-' + idea.index); }}><Copy size={12}/> {savedId === 'copied-' + idea.index ? 'Copied' : 'Copy title'}</button>
+        <button type="button" onClick={() => saveToCalendar(idea.title, String(idea.index))}><Plus size={12}/> {savedId === String(idea.index) ? 'Saved to calendar' : 'Save idea'}</button>
+      </div>
+      {savedId === 'duplicate-' + idea.index && <small className="idea-feedback">This idea is already in your calendar.</small>}
+    </article>)}</div>
+    {savedId === 'storage-error' && <p className="idea-feedback">Browser storage is unavailable. Please check your browser privacy settings.</p>}
+    <p className="compare-disclaimer">This is a transparent, template-based idea assistant—not a generative AI model. Topics are extracted from the limited recent public video-title sample; it does not analyze transcripts, search volume, audience demographics, or predict performance. Refine each idea with your own research and creative judgment.</p>
   </section>;
 }
 
@@ -991,6 +1086,7 @@ export default function App() {
 
         <ChannelHealthScore channel={channel} snapshots={channelHistory} />
         <ContentStrategyAnalyzer channel={channel} />
+        <VideoIdeaGenerator channel={channel} />
         <SmartContentCalendar />
 
         <section className="glass-panel rhythm-panel">
