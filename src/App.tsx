@@ -108,32 +108,48 @@ function MetricCard({ label, value, detail, icon: Icon }: {
 
 function VideoTitleLab({ channelTitle }: { channelTitle: string }) {
   const [draft, setDraft] = useState('');
+  const [keyword, setKeyword] = useState('');
+  const [copyFeedback, setCopyFeedback] = useState('');
   const title = draft.trim();
   const characterCount = Array.from(draft).length;
   const words = title ? title.split(/\s+/).filter(Boolean) : [];
   const hashtags = (draft.match(/#[^\s#]+/g) ?? []).length;
   const repeatedPunctuation = /[!?]{2,}|\.{3,}/.test(draft);
+  const keywordPresent = Boolean(keyword.trim()) && title.toLocaleLowerCase().includes(keyword.trim().toLocaleLowerCase());
+  const benefitSignal = /\b(how|why|guide|tips|mistakes|best|review|vs|versus|tutorial|learn|build|make|avoid|ways|steps)\b/i.test(title);
   const checks = [
-    { label: 'YouTube title length', detail: characterCount <= 100 ? `${characterCount} of 100 characters` : `${characterCount - 100} characters over the limit`, pass: characterCount > 0 && characterCount <= 100 },
-    { label: 'Readable word count', detail: `${words.length} ${words.length === 1 ? 'word' : 'words'}`, pass: words.length > 0 },
-    { label: 'Hashtag density', detail: hashtags === 0 ? 'No hashtags' : `${hashtags} ${hashtags === 1 ? 'hashtag' : 'hashtags'}`, pass: hashtags <= 3 },
+    { label: 'YouTube title length', detail: characterCount <= 100 ? characterCount + ' of 100 characters' : (characterCount - 100) + ' characters over the limit', pass: characterCount > 0 && characterCount <= 100 },
+    { label: 'Primary topic phrase', detail: keyword.trim() ? (keywordPresent ? 'Exact phrase appears in the title' : 'Try including the phrase naturally') : 'Add a phrase to check topic coverage', pass: keywordPresent },
+    { label: 'Readable title', detail: words.length + ' words · aim for a clear, specific promise', pass: words.length >= 3 && words.length <= 14 },
+    { label: 'Useful framing', detail: benefitSignal ? 'A how-to, guide, benefit, or comparison cue was found' : 'Consider a clear benefit, question, or comparison', pass: benefitSignal },
+    { label: 'Hashtag density', detail: hashtags === 0 ? 'No hashtags' : hashtags + ' ' + (hashtags === 1 ? 'hashtag' : 'hashtags'), pass: hashtags <= 3 },
     { label: 'Punctuation', detail: repeatedPunctuation ? 'Repeated punctuation detected' : 'No repeated punctuation pattern', pass: !repeatedPunctuation },
   ];
+  async function copyTitle() {
+    if (!title) return;
+    try { await navigator.clipboard.writeText(title); setCopyFeedback('Title copied'); }
+    catch { setCopyFeedback('Clipboard access is unavailable in this browser'); }
+  }
   return <section className="glass-panel title-lab-panel">
-    <div className="section-heading"><div><span className="section-kicker">03 / CREATOR WORKSPACE</span><h3>Video Title Lab</h3><p className="muted-copy">Draft a title and preview how it fits before publishing.</p></div><span className="section-note">LIVE TITLE CHECK</span></div>
+    <div className="section-heading"><div><span className="section-kicker">03 / CREATOR WORKSPACE</span><h3>Video Title Lab</h3><p className="muted-copy">Draft a title and review topic clarity before publishing.</p></div><span className="section-note">TITLE REVIEW</span></div>
     <label className="title-lab-label" htmlFor="video-title-draft">Your video title</label>
-    <input id="video-title-draft" className="title-lab-input" type="text" value={draft} maxLength={140} onChange={event => setDraft(event.target.value)} placeholder="Write or paste a YouTube video title…" />
-    <div className="title-lab-meter"><div className="title-lab-track"><span className={characterCount > 100 ? 'is-over-limit' : ''} style={{width: `${Math.min(characterCount, 100)}%`}} /></div><strong className={characterCount > 100 ? 'is-over-limit' : ''}>{characterCount} / 100</strong></div>
+    <input id="video-title-draft" className="title-lab-input" type="text" value={draft} maxLength={140} onChange={event => { setDraft(event.target.value); setCopyFeedback(''); }} placeholder="Write or paste a YouTube video title…" />
+    <label className="seo-keyword-label" htmlFor="video-title-keyword">Primary topic phrase <span>Optional</span></label>
+    <input id="video-title-keyword" className="seo-keyword-input" type="text" value={keyword} maxLength={100} onChange={event => setKeyword(event.target.value)} placeholder="e.g. beginner photography tips"/>
+    <div className="title-lab-meter"><div className="title-lab-track"><span className={characterCount > 100 ? 'is-over-limit' : ''} style={{width: Math.min(characterCount, 100) + '%'}} /></div><strong className={characterCount > 100 ? 'is-over-limit' : ''}>{characterCount} / 100</strong></div>
     <div className="title-lab-grid">
       <div className="title-lab-preview"><span className="section-kicker">PREVIEW</span><div className="title-lab-video-card">
         <div className="title-lab-thumb">{channelTitle ? channelTitle.slice(0, 1).toUpperCase() : '▶'}</div>
         <div className="title-lab-preview-copy"><strong>{title || 'Your video title will appear here'}</strong><small>{channelTitle} · Just now</small></div>
-      </div><p className="title-lab-hint">Text preview only. The actual appearance can vary across YouTube devices and surfaces.</p></div>
-      <div className="title-lab-checks"><span className="section-kicker">QUICK CHECKS</span>{checks.map(check => <div className="title-lab-check" key={check.label}>
+      </div><p className="title-lab-hint">Text preview only. The actual appearance can vary across YouTube devices and surfaces.</p>
+        <button type="button" className="export-button" onClick={() => void copyTitle()} disabled={!title}><Copy size={13}/> Copy title</button>
+        {copyFeedback && <p className="description-lab-feedback" role="status">{copyFeedback}</p>}
+      </div>
+      <div className="title-lab-checks"><span className="section-kicker">QUICK REVIEW</span>{checks.map(check => <div className="title-lab-check" key={check.label}>
         <span className={check.pass ? 'check-pass' : 'check-note'}>{check.pass ? <CheckCircle2 size={15}/> : <AlertCircle size={15}/>}</span><span><strong>{check.label}</strong><small>{check.detail}</small></span>
       </div>)}</div>
     </div>
-    <p className="compare-disclaimer">The 100-character limit reflects YouTube's published video-title limit. Word count, hashtag count, and punctuation checks are simple drafting aids—not ranking factors or predictions of views.</p>
+    <p className="compare-disclaimer">The 100-character limit reflects YouTube's published video-title limit. Topic phrase, word count, framing, hashtag, and punctuation checks are drafting aids—not YouTube ranking factors, search-volume measurements, or predictions of views.</p>
   </section>;
 }
 
@@ -144,11 +160,17 @@ function VideoDescriptionLab() {
     try { return window.localStorage.getItem('creatoriq-video-description-draft') ?? ''; }
     catch { return ''; }
   });
+  const [primaryKeyword, setPrimaryKeyword] = useState(() => {
+    try { return window.localStorage.getItem('creatoriq-video-description-keyword') ?? ''; }
+    catch { return ''; }
+  });
   const [copyMessage, setCopyMessage] = useState('');
   useEffect(() => {
-    try { window.localStorage.setItem('creatoriq-video-description-draft', draft); }
-    catch { /* Storage may be disabled; editing still works for this session. */ }
-  }, [draft]);
+    try {
+      window.localStorage.setItem('creatoriq-video-description-draft', draft);
+      window.localStorage.setItem('creatoriq-video-description-keyword', primaryKeyword);
+    } catch { /* Storage may be disabled; editing still works for this session. */ }
+  }, [draft, primaryKeyword]);
 
   const trimmed = draft.trim();
   const characterCount = Array.from(draft).length;
@@ -157,15 +179,12 @@ function VideoDescriptionLab() {
   const links = draft.match(/https?:\/\/[^\s]+/gi) ?? [];
   const hashtags = draft.match(/#[^\s#]+/g) ?? [];
   const hasCallToAction = /\b(subscribe|comment|share|follow|watch|visit|download|join)\b/i.test(draft);
+  const keywordPresent = Boolean(primaryKeyword.trim()) && trimmed.toLocaleLowerCase().includes(primaryKeyword.trim().toLocaleLowerCase());
 
   async function copyDraft() {
     if (!trimmed) return;
-    try {
-      await navigator.clipboard.writeText(draft);
-      setCopyMessage('Copied to clipboard');
-    } catch {
-      setCopyMessage('Clipboard access is unavailable in this browser');
-    }
+    try { await navigator.clipboard.writeText(draft); setCopyMessage('Copied to clipboard'); }
+    catch { setCopyMessage('Clipboard access is unavailable in this browser'); }
   }
 
   return <section className="glass-panel description-lab-panel">
@@ -175,8 +194,10 @@ function VideoDescriptionLab() {
     </div>
     <label className="description-lab-label" htmlFor="video-description-draft">Your video description</label>
     <textarea id="video-description-draft" className="description-lab-input" value={draft} maxLength={5000} onChange={event => { setDraft(event.target.value); setCopyMessage(''); }} placeholder="Start with a clear summary of your video…\n\nAdd useful links, chapters, credits, and a call to action where relevant." />
+    <label className="seo-keyword-label" htmlFor="video-description-keyword">Primary topic phrase <span>Optional</span></label>
+    <input id="video-description-keyword" className="seo-keyword-input" type="text" value={primaryKeyword} maxLength={100} onChange={event => setPrimaryKeyword(event.target.value)} placeholder="Enter the phrase you want to cover naturally"/>
     <div className="description-lab-toolbar">
-      <div className="description-lab-meter"><div className="description-lab-track"><span style={{width: `${Math.min(characterCount / 5000 * 100, 100)}%`}} /></div><strong>{characterCount.toLocaleString()} / 5,000</strong></div>
+      <div className="description-lab-meter"><div className="description-lab-track"><span style={{width: Math.min(characterCount / 5000 * 100, 100) + '%'}} /></div><strong>{characterCount.toLocaleString()} / 5,000</strong></div>
       <div className="description-lab-actions">
         <button type="button" className="export-button" onClick={() => { setDraft(''); setCopyMessage('Draft cleared'); }} disabled={!draft}><Trash2 size={13}/> Clear</button>
         <button type="button" className="export-button" onClick={() => void copyDraft()} disabled={!trimmed}><Copy size={13}/> Copy description</button>
@@ -192,14 +213,16 @@ function VideoDescriptionLab() {
     <div className="description-lab-review">
       <span className="section-kicker">STRUCTURE REVIEW</span>
       <div className="description-lab-review-grid">
-        <div><span className={paragraphs >= 2 ? 'check-pass' : 'check-note'}>{paragraphs >= 2 ? <CheckCircle2 size={15}/> : <AlertCircle size={15}/>}</span><span><strong>Paragraph structure</strong><small>{paragraphs === 0 ? 'Add a description to begin' : paragraphs === 1 ? 'One paragraph detected' : `${paragraphs} paragraphs detected`}</small></span></div>
+        <div><span className={paragraphs >= 2 ? 'check-pass' : 'check-note'}>{paragraphs >= 2 ? <CheckCircle2 size={15}/> : <AlertCircle size={15}/>}</span><span><strong>Paragraph structure</strong><small>{paragraphs === 0 ? 'Add a description to begin' : paragraphs === 1 ? 'One paragraph detected' : paragraphs + ' paragraphs detected'}</small></span></div>
         <div><span className={hasCallToAction ? 'check-pass' : 'check-note'}>{hasCallToAction ? <CheckCircle2 size={15}/> : <AlertCircle size={15}/>}</span><span><strong>Call to action</strong><small>{hasCallToAction ? 'A common action phrase was found' : 'Consider whether a next step is useful'}</small></span></div>
+        <div><span className={keywordPresent ? 'check-pass' : 'check-note'}>{keywordPresent ? <CheckCircle2 size={15}/> : <AlertCircle size={15}/>}</span><span><strong>Primary topic phrase</strong><small>{primaryKeyword.trim() ? (keywordPresent ? 'Phrase appears in the description' : 'Add the phrase naturally if it is relevant') : 'Optional: add a phrase to review coverage'}</small></span></div>
         <div><span className="check-pass"><CheckCircle2 size={15}/></span><span><strong>Links and hashtags</strong><small>{links.length} links · {hashtags.length} hashtags detected</small></span></div>
       </div>
     </div>
-    <p className="compare-disclaimer">Your draft is saved only in this browser's local storage. It is not sent to CreatorIQ or YouTube, and it never changes a published video. Counts and structure checks are writing aids—not SEO scores or predictions of performance.</p>
+    <p className="compare-disclaimer">Your draft and topic phrase are saved only in this browser's local storage. They are not sent to CreatorIQ or YouTube, and they never change a published video. Counts and phrase checks are writing aids—not SEO scores, search-volume data, or predictions of performance.</p>
   </section>;
 }
+
 
 
 
