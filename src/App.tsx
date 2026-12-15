@@ -165,6 +165,26 @@ export default function App() {
     () => channel ? [...channel.recentVideos].sort((a, b) => b.views - a.views).slice(0, 5) : [],
     [channel],
   );
+  const videoViewDistribution = useMemo(() => {
+    if (!channel || channel.recentVideos.length < 3) return null;
+    const sortedViews = channel.recentVideos.map(video => video.views).sort((a, b) => a - b);
+    const middle = Math.floor(sortedViews.length / 2);
+    const medianViews = sortedViews.length % 2
+      ? sortedViews[middle]
+      : (sortedViews[middle - 1] + sortedViews[middle]) / 2;
+    const ranked = channel.recentVideos.map(video => ({
+      ...video,
+      ratio: medianViews > 0 ? video.views / medianViews : null,
+    }));
+    return {
+      medianViews,
+      sampleSize: ranked.length,
+      aboveTypical: medianViews > 0 ? ranked.filter(video => video.ratio != null && video.ratio >= 1.5).length : 0,
+      belowTypical: medianViews > 0 ? ranked.filter(video => video.ratio != null && video.ratio <= 0.5).length : 0,
+      strongest: medianViews > 0 ? [...ranked].sort((a, b) => (b.ratio ?? 0) - (a.ratio ?? 0)).slice(0, 3) : [],
+      weakest: medianViews > 0 ? [...ranked].sort((a, b) => (a.ratio ?? 0) - (b.ratio ?? 0)).slice(0, 3) : [],
+    };
+  }, [channel]);
   const channelHistory = channel ? snapshotHistory[channel.channelId] ?? [] : [];
   const comparedVideos = channel ? channel.recentVideos.filter(video => selectedVideoIds.includes(video.videoId)) : [];
   const comparedViewsTotal = comparedVideos.reduce((sum, video) => sum + video.views, 0);
@@ -500,6 +520,34 @@ export default function App() {
             <ExternalLink size={14}/>
           </a>)}</div> : <div className="history-empty">No public recent video data was returned.</div>}
           <p className="compare-disclaimer">Ranked by public view count among the latest videos returned by YouTube. This is not an all-time ranking of every video on the channel.</p>
+        </section>
+
+        <section className="glass-panel outlier-panel">
+          <div className="section-heading"><div><span className="section-kicker">04 / PERFORMANCE PATTERNS</span><h3>Video View Outlier Insights</h3><p className="muted-copy">Spot uploads that sit noticeably above or below the recent sample's typical view count.</p></div><span className="section-note">MEDIAN-BASED</span></div>
+          {videoViewDistribution && videoViewDistribution.medianViews > 0 ? <>
+            <div className="outlier-summary">
+              <article><span>Typical recent views (median)</span><strong>{formatNumber(videoViewDistribution.medianViews)}</strong><small>Middle value in the returned sample</small></article>
+              <article><span>At least 1.5× the median</span><strong>{videoViewDistribution.aboveTypical}</strong><small>Videos above the sample baseline</small></article>
+              <article><span>At most 0.5× the median</span><strong>{videoViewDistribution.belowTypical}</strong><small>Videos below the sample baseline</small></article>
+            </div>
+            <div className="outlier-columns">
+              <div className="outlier-list"><div className="outlier-list-heading"><strong>Highest relative reach</strong><span>vs. sample median</span></div>
+                {videoViewDistribution.strongest.map(video => <a href={video.url} target="_blank" rel="noreferrer" className="outlier-row" key={video.videoId}>
+                  {video.thumbnail ? <img src={video.thumbnail} alt="" /> : <span className="outlier-thumb-fallback"><Video size={17}/></span>}
+                  <span className="outlier-video-copy"><strong>{video.title}</strong><small>{formatNumber(video.views)} views</small></span>
+                  <span className="outlier-ratio positive">{video.ratio!.toFixed(1)}×</span>
+                </a>)}
+              </div>
+              <div className="outlier-list"><div className="outlier-list-heading"><strong>Lowest relative reach</strong><span>vs. sample median</span></div>
+                {videoViewDistribution.weakest.map(video => <a href={video.url} target="_blank" rel="noreferrer" className="outlier-row" key={video.videoId}>
+                  {video.thumbnail ? <img src={video.thumbnail} alt="" /> : <span className="outlier-thumb-fallback"><Video size={17}/></span>}
+                  <span className="outlier-video-copy"><strong>{video.title}</strong><small>{formatNumber(video.views)} views</small></span>
+                  <span className="outlier-ratio">{video.ratio!.toFixed(1)}×</span>
+                </a>)}
+              </div>
+            </div>
+          </> : <div className="history-empty"><Activity size={22}/><strong>More recent video data is needed.</strong><span>At least three uploads with a non-zero median view count are needed to compare relative reach.</span></div>}
+          <p className="compare-disclaimer">This is a descriptive comparison against the median of up to 25 recent uploads. It does not adjust for video age, topic, format, impressions, or promotion, and does not explain why a video received more or fewer views. A high or low position is not a quality judgment.</p>
         </section>
 
         <section className="glass-panel video-compare-panel">
