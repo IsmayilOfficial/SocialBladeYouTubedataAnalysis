@@ -254,3 +254,25 @@ button{cursor:pointer}
 .milestone-footer .compare-disclaimer{margin:0;flex:1}
 .milestone-footer button{flex:0 0 auto}
 @media(max-width:800px){.milestone-grid{grid-template-columns:1fr}.milestone-panel{padding:20px 16px}.milestone-footer{align-items:flex-start;flex-direction:column}}
+
+
+/* Public engagement rate breakdown and per-video ranking */
+.engagement-breakdown-panel{padding:25px 27px;background:linear-gradient(125deg,rgba(29,55,76,.46),rgba(45,42,82,.38))}
+.theme-light .engagement-breakdown-panel{background:linear-gradient(125deg,rgba(255,255,255,.86),rgba(235,240,255,.78))}
+.engagement-breakdown-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin-top:18px}
+.engagement-breakdown-summary article{display:grid;gap:7px;padding:15px;border:1px solid var(--line);border-radius:13px;background:var(--glass)}
+.engagement-breakdown-summary article span{font-size:10px;color:var(--muted)}
+.engagement-breakdown-summary article strong{font-size:25px;font-variant-numeric:tabular-nums}
+.engagement-breakdown-summary article small{font-size:9px;color:var(--muted);line-height:1.4}
+.engagement-breakdown-table-wrap{margin-top:18px;border:1px solid var(--line);border-radius:13px;overflow:hidden;background:var(--glass)}
+.engagement-breakdown-table-heading{display:flex;justify-content:space-between;gap:12px;padding:14px 15px;border-bottom:1px solid var(--line)}
+.engagement-breakdown-table-heading strong{font-size:11px}.engagement-breakdown-table-heading span{font-size:9px;color:var(--muted)}
+.engagement-breakdown-row{display:grid;grid-template-columns:minmax(180px,2fr) repeat(4,minmax(75px,.7fr));align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);color:var(--text);text-decoration:none;font-size:10px;font-variant-numeric:tabular-nums}
+.engagement-breakdown-row:last-child{border-bottom:0}
+a.engagement-breakdown-row:hover{background:rgba(130,145,255,.07)}
+.engagement-breakdown-row.is-header{color:var(--muted);font-size:9px;font-weight:800;letter-spacing:.25px}
+.engagement-breakdown-video{display:flex;align-items:center;gap:9px;min-width:0}
+.engagement-breakdown-video img,.engagement-breakdown-thumb{width:54px;height:34px;flex:0 0 54px;object-fit:cover;border-radius:6px;background:rgba(130,145,255,.12)}
+.engagement-breakdown-thumb{display:grid;place-items:center;color:var(--accent)}
+.engagement-breakdown-video strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px}
+@media(max-width:760px){.engagement-breakdown-panel{padding:20px 16px}.engagement-breakdown-summary{grid-template-columns:1fr}.engagement-breakdown-table-wrap{overflow-x:auto}.engagement-breakdown-table{min-width:650px}.engagement-breakdown-table-heading{align-items:flex-start;flex-direction:column}}
