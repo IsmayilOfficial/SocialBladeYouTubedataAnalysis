@@ -85,3 +85,9 @@ The key is held in the browser page's React state and sent to the server only fo
 - Estimates the average interval between publication dates in the recent-video sample.
 - After multiple local snapshots, shows the change in lifetime views since the first saved snapshot.
 - These are descriptive calculations, not predictions, official YouTube scores, or industry benchmarks.
+
+## Recent title topic patterns
+- Extracts recurring words from the titles of the latest returned public uploads.
+- Shows repeated terms, frequency, and average views among matching uploads.
+- Terms must appear in at least two recent titles; common filler words are excluded.
+- This is a lightweight title-keyword exploration, not semantic topic classification, transcript analysis, or causal performance advice.
