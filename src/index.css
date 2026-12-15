@@ -454,3 +454,19 @@ a.engagement-breakdown-row:hover{background:rgba(130,145,255,.07)}
 .coverage-footnote{display:flex;align-items:flex-start;gap:9px;margin-top:20px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--glass-strong);color:var(--muted);font-size:10px;line-height:1.6}
 .coverage-footnote svg{flex:0 0 auto;margin-top:1px;color:var(--accent)}
 @media(max-width:640px){.coverage-summary-grid{grid-template-columns:1fr}.coverage-list{grid-template-columns:1fr;gap:16px}}
+
+
+/* Recent video title structure analysis */
+.title-pattern-panel{padding:25px 27px;background:linear-gradient(125deg,rgba(32,49,80,.52),rgba(51,39,78,.4))}
+.theme-light .title-pattern-panel{background:linear-gradient(125deg,rgba(255,255,255,.84),rgba(235,239,255,.76))}
+.title-pattern-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin-top:19px}
+.title-pattern-card{min-width:0;padding:15px;border:1px solid var(--line);border-radius:14px;background:var(--glass)}
+.title-pattern-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.title-pattern-card-top strong{font-size:12px}.title-pattern-card-top span{color:var(--muted);font-size:9px;white-space:nowrap}
+.title-pattern-card>p{min-height:29px;margin:8px 0 12px;color:var(--muted);font-size:9px;line-height:1.55}
+.title-pattern-metric{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
+.title-pattern-metric span{color:var(--muted);font-size:9px}.title-pattern-metric strong{font-size:18px;font-variant-numeric:tabular-nums}
+.title-pattern-note,.title-pattern-delta{display:block;margin-top:8px;font-size:9px;line-height:1.5}
+.title-pattern-note{color:var(--muted)}.title-pattern-delta.is-positive{color:#65d6a3}.title-pattern-delta.is-negative{color:#e8ae77}
+@media(max-width:900px){.title-pattern-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.title-pattern-panel{padding:19px 16px}.title-pattern-grid{grid-template-columns:1fr;gap:9px}.title-pattern-card{padding:13px}}
