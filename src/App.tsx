@@ -152,11 +152,11 @@ function VideoDescriptionLab() {
 
   const trimmed = draft.trim();
   const characterCount = Array.from(draft).length;
-  const words = trimmed ? trimmed.split(/\\s+/).filter(Boolean).length : 0;
-  const paragraphs = trimmed ? trimmed.split(/\\n\\s*\\n/).filter(Boolean).length : 0;
-  const links = draft.match(/https?:\\/\\/[^\\s]+/gi) ?? [];
-  const hashtags = draft.match(/#[^\\s#]+/g) ?? [];
-  const hasCallToAction = /\\b(subscribe|comment|share|follow|watch|visit|download|join)\\b/i.test(draft);
+  const words = trimmed ? trimmed.split(/\s+/).filter(Boolean).length : 0;
+  const paragraphs = trimmed ? trimmed.split(/\n\s*\n/).filter(Boolean).length : 0;
+  const links = draft.match(/https?:\/\/[^\s]+/gi) ?? [];
+  const hashtags = draft.match(/#[^\s#]+/g) ?? [];
+  const hasCallToAction = /\b(subscribe|comment|share|follow|watch|visit|download|join)\b/i.test(draft);
 
   async function copyDraft() {
     if (!trimmed) return;
