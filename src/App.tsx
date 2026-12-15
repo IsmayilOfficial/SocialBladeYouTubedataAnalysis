@@ -120,6 +120,12 @@ export default function App() {
     return channel.recentVideos.slice(0, 8).map(v => ({ ...v, width: Math.max(3, v.views / max * 100) }));
   }, [channel]);
 
+  const topVideos = useMemo(
+    () => channel ? [...channel.recentVideos].sort((a, b) => b.views - a.views).slice(0, 5) : [],
+    [channel],
+  );
+  const channelHistory = channel ? snapshotHistory[channel.channelId] ?? [] : [];
+
   const analyzeCompetitors = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const references = [...new Set(competitorReferences.split(/[\n,;]+/).map(value => value.trim()).filter(Boolean))];
