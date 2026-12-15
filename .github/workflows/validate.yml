@@ -2,7 +2,7 @@ name: Application validation
 
 on:
   push:
-    branches: [master, modern-analytics-platform, feature/competitor-intelligence]
+    branches: [master, modern-analytics-platform, feature/competitor-intelligence, feature/historical-video-intelligence]
   pull_request:
     branches: [master]
 
