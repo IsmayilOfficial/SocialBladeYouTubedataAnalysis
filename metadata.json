@@ -1,5 +1,8 @@
 {
   "name": "SocialBlade YouTube Data Analysis",
   "description": "Web migration of the SocialBladeYouTubedataAnalysis Jupyter notebook for fetching, inspecting, and parsing YouTube analytics HTML into structured tables.",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
