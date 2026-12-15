@@ -164,11 +164,11 @@ elif page=="Channel comparison":
     a,b=st.columns(2)
     with a:
         fig=px.bar(latest.sort_values("subscribers",ascending=False),x="channel",y="subscribers",color="channel",title="Subscribers")
-        fig.update_layout(template="plotly_dark",showlegend=False,paper_bgcolor="rgba(0,0,0,0)",plot_bgcolor="rgba(0,0,0,0)")
+        fig.update_layout(template=plotly_template,showlegend=False,paper_bgcolor="rgba(0,0,0,0)",plot_bgcolor="rgba(0,0,0,0)")
         st.plotly_chart(fig,use_container_width=True)
     with b:
         fig=px.bar(latest.sort_values("views",ascending=False),x="channel",y="views",color="channel",title="Views")
-        fig.update_layout(template="plotly_dark",showlegend=False,paper_bgcolor="rgba(0,0,0,0)",plot_bgcolor="rgba(0,0,0,0)")
+        fig.update_layout(template=plotly_template,showlegend=False,paper_bgcolor="rgba(0,0,0,0)",plot_bgcolor="rgba(0,0,0,0)")
         st.plotly_chart(fig,use_container_width=True)
     st.dataframe(latest[["channel","subscribers","views","videos"]].sort_values("subscribers",ascending=False),use_container_width=True,hide_index=True)
 elif page=="Data explorer":
