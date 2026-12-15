@@ -1,60 +1,30 @@
 import React, { useMemo, useState } from 'react';
 import {
-  AlertCircle,
-  BarChart3,
-  CalendarDays,
-  Eye,
-  EyeOff,
-  ExternalLink,
-  KeyRound,
-  LoaderCircle,
-  MessageCircle,
-  Search,
-  ShieldCheck,
-  ThumbsUp,
-  TrendingUp,
-  Users,
-  Video,
+  AlertCircle, BarChart3, CalendarDays, CheckCircle2, ExternalLink, Eye, EyeOff,
+  KeyRound, LoaderCircle, MessageCircle, Moon, Search, ShieldCheck, Sun,
+  ThumbsUp, TrendingUp, Users, Video, Activity,
 } from 'lucide-react';
 
 type RecentVideo = {
-  videoId: string;
-  title: string;
-  thumbnail: string | null;
-  publishedAt: string | null;
-  views: number;
-  likes: number | null;
-  comments: number | null;
-  url: string;
+  videoId: string; title: string; thumbnail: string | null; publishedAt: string | null;
+  views: number; likes: number | null; comments: number | null; url: string;
 };
-
 type ChannelAnalytics = {
-  channelId: string;
-  title: string;
-  description: string;
-  customUrl: string | null;
-  channelUrl: string;
-  thumbnail: string | null;
-  subscribers: number | null;
-  views: number;
-  videos: number;
-  country: string | null;
-  publishedAt: string | null;
-  recentVideos: RecentVideo[];
-  recentVideoCount: number;
-  averageRecentViews: number | null;
-  averageRecentLikes: number | null;
-  averageRecentComments: number | null;
-  recentEngagementRate: number | null;
-  latestUploadAt: string | null;
+  channelId: string; title: string; description: string; customUrl: string | null;
+  channelUrl: string; thumbnail: string | null; subscribers: number | null;
+  views: number; videos: number; country: string | null; publishedAt: string | null;
+  recentVideos: RecentVideo[]; recentVideoCount: number; averageRecentViews: number | null;
+  averageRecentLikes: number | null; averageRecentComments: number | null;
+  recentEngagementRate: number | null; latestUploadAt: string | null;
   averageViewsPerVideo: number | null;
 };
+type ApiPayload = { channel?: ChannelAnalytics; error?: string };
 
 function formatNumber(value: number | null | undefined): string {
-  if (value == null) return '—';
-  return new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 }).format(value);
+  return value == null ? '—' : new Intl.NumberFormat('en-US', {
+    notation: 'compact', maximumFractionDigits: 2,
+  }).format(value);
 }
-
 function formatDate(value: string | null | undefined): string {
   if (!value) return 'Not available';
   const date = new Date(value);
@@ -62,23 +32,35 @@ function formatDate(value: string | null | undefined): string {
     year: 'numeric', month: 'short', day: 'numeric',
   });
 }
+async function readApiResponse(response: Response): Promise<ApiPayload> {
+  const raw = await response.text();
+  if (!raw.trim()) {
+    throw new Error(response.ok
+      ? 'The analytics server returned an empty response. Please retry.'
+      : `The analytics server returned HTTP ${response.status} without an error message.`);
+  }
+  let payload: ApiPayload;
+  try {
+    payload = JSON.parse(raw) as ApiPayload;
+  } catch {
+    const contentType = response.headers.get('content-type') || 'unknown content type';
+    throw new Error(
+      `The server returned an unreadable response (HTTP ${response.status}, ${contentType}). Check that the latest app version is running, then retry.`,
+    );
+  }
+  if (!response.ok || !payload.channel) {
+    throw new Error(payload.error || `Channel lookup failed (HTTP ${response.status}).`);
+  }
+  return payload;
+}
 
 function MetricCard({ label, value, detail, icon: Icon }: {
-  label: string;
-  value: string;
-  detail: string;
-  icon: React.ElementType;
+  label: string; value: string; detail: string; icon: React.ElementType;
 }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="flex items-center justify-between">
-        <span className="text-sm font-medium text-slate-500">{label}</span>
-        <span className="rounded-xl bg-indigo-50 p-2 text-indigo-600"><Icon className="h-4 w-4" /></span>
-      </div>
-      <div className="mt-3 text-2xl font-bold tracking-tight text-slate-950">{value}</div>
-      <div className="mt-1 text-xs text-slate-500">{detail}</div>
-    </div>
-  );
+  return <article className="glass-card metric-card">
+    <div className="metric-top"><span>{label}</span><span className="metric-icon"><Icon size={18}/></span></div>
+    <strong className="metric-value">{value}</strong><span className="metric-detail">{detail}</span>
+  </article>;
 }
 
 export default function App() {
@@ -88,253 +70,126 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [channel, setChannel] = useState<ChannelAnalytics | null>(null);
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
 
-  const recentVideoBars = useMemo(() => {
+  const bars = useMemo(() => {
     if (!channel?.recentVideos.length) return [];
-    const maxViews = Math.max(...channel.recentVideos.map((video) => video.views), 1);
-    return channel.recentVideos.slice(0, 8).map((video) => ({
-      ...video,
-      width: Math.max(4, (video.views / maxViews) * 100),
-    }));
+    const max = Math.max(...channel.recentVideos.map(v => v.views), 1);
+    return channel.recentVideos.slice(0, 8).map(v => ({ ...v, width: Math.max(3, v.views / max * 100) }));
   }, [channel]);
 
   const analyzeChannel = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setLoading(true);
-    setError(null);
-    setChannel(null);
-
+    setLoading(true); setError(null); setChannel(null);
     try {
       const response = await fetch('/api/youtube/channel', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ apiKey, reference }),
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ apiKey: apiKey.trim(), reference: reference.trim() }),
+        signal: AbortSignal.timeout(35000),
       });
-      const payload = await response.json() as { channel?: ChannelAnalytics; error?: string };
-      if (!response.ok || !payload.channel) {
-        throw new Error(payload.error || `YouTube lookup failed (HTTP ${response.status}).`);
-      }
-      setChannel(payload.channel);
+      const payload = await readApiResponse(response);
+      setChannel(payload.channel!);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to analyze this channel.');
-    } finally {
-      setLoading(false);
-    }
+      const message = err instanceof Error
+        ? (err.name === 'TimeoutError' ? 'The lookup took too long. Check your connection and try again.' : err.message)
+        : 'Unable to analyze this channel. Please retry.';
+      setError(message);
+    } finally { setLoading(false); }
   };
 
-  return (
-    <div className="min-h-screen bg-[#f5f7fc] text-slate-900">
-      <header className="border-b border-slate-200/80 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 lg:px-8">
-          <div className="flex items-center gap-3">
-            <div className="rounded-2xl bg-red-50 p-2.5 text-red-600"><Video className="h-6 w-6" /></div>
-            <div>
-              <h1 className="text-lg font-bold tracking-tight">CreatorIQ</h1>
-              <p className="text-xs text-slate-500">YouTube channel intelligence</p>
-            </div>
-          </div>
-          <div className="hidden items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 sm:flex">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            Official YouTube Data API v3
-          </div>
+  return <div className={`app-shell theme-${theme}`}>
+    <div className="ambient ambient-one"/><div className="ambient ambient-two"/><div className="ambient ambient-three"/>
+    <header className="topbar">
+      <div className="brand">
+        <div className="brand-mark"><Activity size={22}/></div>
+        <div><div className="brand-name">CreatorIQ</div><div className="brand-caption">YOUTUBE INTELLIGENCE</div></div>
+      </div>
+      <div className="topbar-right">
+        <span className="api-status"><span className="status-dot"/> OFFICIAL YOUTUBE DATA API V3</span>
+        <button className="theme-toggle" type="button" onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')} aria-label="Toggle color theme">
+          {theme === 'dark' ? <Sun size={17}/> : <Moon size={17}/>}<span>{theme === 'dark' ? 'Light' : 'Dark'} mode</span>
+        </button>
+      </div>
+    </header>
+
+    <main className="workspace">
+      <section className="hero glass-panel">
+        <div className="hero-copy">
+          <div className="eyebrow"><span className="eyebrow-pulse"/> CREATOR ANALYTICS WORKSPACE</div>
+          <h1>See the signal.<br/><span>Understand the growth.</span></h1>
+          <p>Explore public YouTube channel metrics and recent video performance in one clear, focused workspace.</p>
         </div>
-      </header>
-
-      <main className="mx-auto max-w-7xl space-y-7 px-5 py-8 lg:px-8">
-        <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-indigo-800 p-6 text-white shadow-xl shadow-indigo-950/10 sm:p-8">
-          <div className="max-w-3xl">
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-indigo-100">
-              <BarChart3 className="h-3.5 w-3.5" /> Creator analytics workspace
-            </div>
-            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Understand your YouTube growth.</h2>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-indigo-100 sm:text-base">
-              Analyze any public YouTube channel with official channel statistics and performance from its latest videos.
-            </p>
+        <div className="hero-orbit" aria-hidden="true"><div className="orbit-ring ring-a"/><div className="orbit-ring ring-b"/><div className="orbit-core"><BarChart3 size={35}/></div><span className="orbit-spark spark-a"/><span className="orbit-spark spark-b"/></div>
+        <form onSubmit={analyzeChannel} className="lookup-panel">
+          <div className="field">
+            <label htmlFor="api-key">YOUR YOUTUBE API KEY</label>
+            <div className="input-wrap"><KeyRound size={17}/><input id="api-key" type={showApiKey ? 'text' : 'password'} autoComplete="off" required value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder="Paste your API key"/></div>
+            <button type="button" className="reveal-key" onClick={() => setShowApiKey(v => !v)} aria-label={showApiKey ? 'Hide API key' : 'Show API key'}>{showApiKey ? <EyeOff size={16}/> : <Eye size={16}/>}</button>
           </div>
+          <div className="field">
+            <label htmlFor="channel-reference">CHANNEL NAME, @HANDLE, ID OR URL</label>
+            <div className="input-wrap"><Search size={17}/><input id="channel-reference" required value={reference} onChange={e => setReference(e.target.value)} placeholder="e.g. @MrBeast or youtube.com/@MrBeast"/></div>
+          </div>
+          <button className="analyze-button" type="submit" disabled={loading || !apiKey.trim() || !reference.trim()}>
+            {loading ? <LoaderCircle className="spin" size={18}/> : <Search size={18}/>}
+            {loading ? 'Analyzing…' : 'Analyze channel'}
+          </button>
+        </form>
+        <div className="privacy-note"><ShieldCheck size={15}/> Your key is used for this lookup only. It is not saved to storage or GitHub; refreshing clears it.</div>
+      </section>
 
-          <form onSubmit={analyzeChannel} className="mt-7 grid gap-3 rounded-2xl border border-white/15 bg-white/10 p-3 backdrop-blur sm:grid-cols-[1fr_1.2fr_auto]">
-            <div className="min-w-0">
-              <label htmlFor="api-key" className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-indigo-100">Your YouTube API key</label>
-              <div className="flex items-center rounded-xl border border-white/20 bg-slate-950/40 focus-within:border-indigo-300">
-                <KeyRound className="ml-3 h-4 w-4 shrink-0 text-indigo-200" />
-                <input id="api-key" type={showApiKey ? 'text' : 'password'} autoComplete="off" required value={apiKey}
-                  onChange={(event) => setApiKey(event.target.value)} placeholder="Paste your API key"
-                  className="min-w-0 w-full bg-transparent px-3 py-3 text-sm text-white outline-none placeholder:text-indigo-200/60" />
-                <button type="button" onClick={() => setShowApiKey((value) => !value)} aria-label={showApiKey ? 'Hide API key' : 'Show API key'}
-                  className="mr-2 rounded-lg p-2 text-indigo-100 hover:bg-white/10">
-                  {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
-            <div className="min-w-0">
-              <label htmlFor="channel-reference" className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-indigo-100">Channel name, @handle, ID or URL</label>
-              <div className="flex items-center rounded-xl border border-white/20 bg-slate-950/40 focus-within:border-indigo-300">
-                <Search className="ml-3 h-4 w-4 shrink-0 text-indigo-200" />
-                <input id="channel-reference" required value={reference} onChange={(event) => setReference(event.target.value)}
-                  placeholder="e.g. @MrBeast or youtube.com/@MrBeast"
-                  className="min-w-0 w-full bg-transparent px-3 py-3 text-sm text-white outline-none placeholder:text-indigo-200/60" />
-              </div>
-            </div>
-            <div className="flex items-end">
-              <button type="submit" disabled={loading || !apiKey.trim() || !reference.trim()}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-indigo-950 shadow-lg transition hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
-                {loading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-                {loading ? 'Analyzing…' : 'Analyze channel'}
-              </button>
-            </div>
-          </form>
-          <div className="mt-3 flex items-start gap-2 text-xs leading-5 text-indigo-100/80">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-            Your key is used for the request only. It is not written to storage, logs, or the repository; refreshing the page clears it.
+      {error && <div className="error-banner" role="alert"><AlertCircle size={19}/><div><strong>We couldn't complete that lookup</strong><span>{error}</span></div></div>}
+
+      {loading && <section className="glass-panel loading-panel"><LoaderCircle className="spin" size={25}/><div><strong>Fetching channel analytics</strong><span>Contacting YouTube Data API v3 securely…</span></div></section>}
+
+      {channel && <>
+        <section className="glass-panel channel-panel">
+          <div className="channel-avatar">{channel.thumbnail ? <img src={channel.thumbnail} alt=""/> : <Video size={30}/>}</div>
+          <div className="channel-main">
+            <div className="channel-heading"><h2>{channel.title}</h2>{channel.customUrl && <span className="handle-chip">{channel.customUrl}</span>}</div>
+            <div className="channel-id">CHANNEL ID · {channel.channelId}</div>
+            <p className="channel-description">{channel.description || 'This channel has no public description.'}</p>
+            <div className="channel-meta"><span>{channel.country || 'Country not provided'}</span><span><CalendarDays size={14}/> Joined {formatDate(channel.publishedAt)}</span><a href={channel.channelUrl} target="_blank" rel="noreferrer">Open channel <ExternalLink size={13}/></a></div>
+          </div>
+          <div className="live-pill"><CheckCircle2 size={14}/> LIVE DATA</div>
+        </section>
+
+        <section className="section-block">
+          <div className="section-heading"><div><span className="section-kicker">01 / CHANNEL</span><h3>Channel overview</h3></div><span className="section-note">CURRENT PUBLIC TOTALS</span></div>
+          <div className="metrics-grid">
+            <MetricCard label="Subscribers" value={channel.subscribers == null ? 'Hidden' : formatNumber(channel.subscribers)} detail={channel.subscribers == null ? 'Hidden by channel owner' : 'Public subscriber count'} icon={Users}/>
+            <MetricCard label="Total views" value={formatNumber(channel.views)} detail="Lifetime channel views" icon={Eye}/>
+            <MetricCard label="Videos published" value={formatNumber(channel.videos)} detail="Total public uploads" icon={Video}/>
+            <MetricCard label="Average views / video" value={formatNumber(channel.averageViewsPerVideo)} detail="Lifetime views ÷ uploads" icon={TrendingUp}/>
           </div>
         </section>
 
-        {error && (
-          <div role="alert" className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" /> {error}
+        <section className="section-block">
+          <div className="section-heading"><div><span className="section-kicker">02 / PERFORMANCE</span><h3>Recent video performance</h3></div><span className="section-note">LATEST {channel.recentVideoCount} UPLOADS</span></div>
+          <div className="metrics-grid">
+            <MetricCard label="Average recent views" value={formatNumber(channel.averageRecentViews)} detail="Across latest videos" icon={BarChart3}/>
+            <MetricCard label="Average likes" value={formatNumber(channel.averageRecentLikes)} detail="Where likes are public" icon={ThumbsUp}/>
+            <MetricCard label="Average comments" value={formatNumber(channel.averageRecentComments)} detail="Where comments are public" icon={MessageCircle}/>
+            <MetricCard label="Recent engagement" value={channel.recentEngagementRate == null ? '—' : `${channel.recentEngagementRate}%`} detail="(Likes + comments) ÷ views" icon={Activity}/>
           </div>
-        )}
+        </section>
 
-        {channel && (
-          <div className="space-y-6">
-            <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-              <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-                {channel.thumbnail
-                  ? <img src={channel.thumbnail} alt="" className="h-20 w-20 rounded-2xl object-cover shadow-sm" />
-                  : <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600"><Video className="h-9 w-9" /></div>}
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <h3 className="text-2xl font-bold tracking-tight text-slate-950">{channel.title}</h3>
-                    {channel.customUrl && <span className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">{channel.customUrl}</span>}
-                  </div>
-                  <p className="mt-1 text-xs text-slate-500">Channel ID: {channel.channelId}</p>
-                  <p className="mt-3 max-w-4xl whitespace-pre-line text-sm leading-6 text-slate-600">{channel.description || 'This channel has no public description.'}</p>
-                  <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500">
-                    <span>{channel.country || 'Country not provided'}</span>
-                    <span className="inline-flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" /> Joined {formatDate(channel.publishedAt)}</span>
-                    <a href={channel.channelUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:text-indigo-800">Open channel <ExternalLink className="h-3 w-3" /></a>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <section>
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-500">Channel overview</h3>
-                <span className="text-xs text-slate-400">Live public totals</span>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <MetricCard label="Subscribers" value={channel.subscribers == null ? 'Hidden' : formatNumber(channel.subscribers)} detail={channel.subscribers == null ? 'Hidden by channel owner' : 'Public subscriber count'} icon={Users} />
-                <MetricCard label="Total views" value={formatNumber(channel.views)} detail="Lifetime channel views" icon={Eye} />
-                <MetricCard label="Videos published" value={formatNumber(channel.videos)} detail="Total public uploads" icon={Video} />
-                <MetricCard label="Average views / video" value={formatNumber(channel.averageViewsPerVideo)} detail="Lifetime views divided by uploads" icon={TrendingUp} />
-              </div>
-            </section>
-
-            <section>
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-500">Recent video performance</h3>
-                <span className="text-xs text-slate-400">Latest {channel.recentVideoCount} public uploads</span>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <MetricCard label="Average recent views" value={formatNumber(channel.averageRecentViews)} detail="Across latest videos" icon={BarChart3} />
-                <MetricCard label="Average likes" value={formatNumber(channel.averageRecentLikes)} detail="Where likes are public" icon={ThumbsUp} />
-                <MetricCard label="Average comments" value={formatNumber(channel.averageRecentComments)} detail="Where comments are public" icon={MessageCircle} />
-                <MetricCard label="Recent engagement" value={channel.recentEngagementRate == null ? '—' : `${channel.recentEngagementRate}%`} detail="(Likes + comments) / views" icon={TrendingUp} />
-              </div>
-            </section>
-
-            {recentVideoBars.length > 0 && (
-              <section className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
-                <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                  <div className="mb-5">
-                    <h3 className="font-semibold text-slate-900">Latest uploads · views</h3>
-                    <p className="mt-1 text-xs text-slate-500">Relative comparison of the latest videos returned by YouTube.</p>
-                  </div>
-                  <div className="space-y-4">
-                    {recentVideoBars.map((video) => (
-                      <div key={video.videoId}>
-                        <div className="mb-1.5 flex items-center justify-between gap-3 text-xs">
-                          <span className="max-w-[75%] truncate font-medium text-slate-700">{video.title}</span>
-                          <span className="shrink-0 tabular-nums text-slate-500">{formatNumber(video.views)}</span>
-                        </div>
-                        <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
-                          <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500" style={{ width: `${video.width}%` }} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                  <h3 className="font-semibold text-slate-900">Publishing activity</h3>
-                  <p className="mt-1 text-xs text-slate-500">Latest upload found in the channel's uploads playlist.</p>
-                  <div className="mt-6 rounded-2xl bg-indigo-50 p-5">
-                    <div className="text-xs font-medium text-indigo-600">Most recent upload</div>
-                    <div className="mt-2 text-2xl font-bold text-indigo-950">{formatDate(channel.latestUploadAt)}</div>
-                  </div>
-                  <div className="mt-4 text-sm text-slate-600">
-                    <div className="flex justify-between border-b border-slate-100 py-3"><span>Videos analyzed</span><strong>{channel.recentVideoCount}</strong></div>
-                    <div className="flex justify-between border-b border-slate-100 py-3"><span>Recent views total</span><strong>{formatNumber(channel.recentVideos.reduce((sum, video) => sum + video.views, 0))}</strong></div>
-                    <div className="flex justify-between py-3"><span>Average recent views</span><strong>{formatNumber(channel.averageRecentViews)}</strong></div>
-                  </div>
-                </div>
-              </section>
-            )}
-
-            <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-              <div className="border-b border-slate-200 px-5 py-4 sm:px-6">
-                <h3 className="font-semibold text-slate-900">Latest videos</h3>
-                <p className="mt-1 text-xs text-slate-500">Video-level public statistics from YouTube Data API v3.</p>
-              </div>
-              {channel.recentVideos.length ? (
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-slate-100 text-sm">
-                    <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      <tr><th className="px-5 py-3">Video</th><th className="px-4 py-3">Published</th><th className="px-4 py-3 text-right">Views</th><th className="px-4 py-3 text-right">Likes</th><th className="px-5 py-3 text-right">Comments</th></tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {channel.recentVideos.map((video) => (
-                        <tr key={video.videoId} className="hover:bg-slate-50/80">
-                          <td className="min-w-[260px] px-5 py-3">
-                            <a href={video.url} target="_blank" rel="noreferrer" className="flex items-center gap-3 font-medium text-slate-800 hover:text-indigo-600">
-                              {video.thumbnail && <img src={video.thumbnail} alt="" className="h-12 w-20 rounded-lg object-cover" />}
-                              <span className="line-clamp-2">{video.title}</span>
-                            </a>
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-slate-500">{formatDate(video.publishedAt)}</td>
-                          <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{formatNumber(video.views)}</td>
-                          <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{formatNumber(video.likes)}</td>
-                          <td className="whitespace-nowrap px-5 py-3 text-right tabular-nums">{formatNumber(video.comments)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <div className="p-8 text-center text-sm text-slate-500">YouTube did not return recent public video statistics for this channel.</div>
-              )}
-            </section>
-            <p className="text-xs leading-5 text-slate-500">
-              Data source: official YouTube Data API v3. Recent video metrics cover up to the latest 10 uploads, not the channel's full history. Like and comment counts may be unavailable when disabled or hidden. The API does not provide historical daily subscriber totals.
-            </p>
+        {bars.length > 0 && <section className="analysis-grid">
+          <div className="glass-card chart-card"><div className="card-heading"><div><span className="section-kicker">VIDEO REACH</span><h3>Latest uploads · views</h3></div><BarChart3 size={19}/></div><p className="muted-copy">Relative comparison of recent videos returned by YouTube.</p>
+            <div className="bar-list">{bars.map((video, i) => <div className="bar-row" key={video.videoId}><div className="bar-label"><span>{video.title}</span><strong>{formatNumber(video.views)}</strong></div><div className="bar-track"><div className="bar-fill" style={{width:`${video.width}%`, animationDelay:`${i*55}ms`}}/></div></div>)}</div>
           </div>
-        )}
+          <div className="glass-card activity-card"><div className="card-heading"><div><span className="section-kicker">PUBLISHING</span><h3>Channel activity</h3></div><CalendarDays size={19}/></div><p className="muted-copy">Latest upload found in the channel's uploads playlist.</p><div className="latest-date"><span>MOST RECENT UPLOAD</span><strong>{formatDate(channel.latestUploadAt)}</strong></div><div className="activity-line"><span>Videos analyzed</span><strong>{channel.recentVideoCount}</strong></div><div className="activity-line"><span>Recent views total</span><strong>{formatNumber(channel.recentVideos.reduce((s,v)=>s+v.views,0))}</strong></div><div className="activity-line"><span>Average recent views</span><strong>{formatNumber(channel.averageRecentViews)}</strong></div></div>
+        </section>}
 
-        {!channel && !loading && !error && (
-          <section className="rounded-3xl border border-dashed border-slate-300 bg-white/70 px-6 py-12 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600"><BarChart3 className="h-7 w-7" /></div>
-            <h3 className="mt-4 text-lg font-semibold text-slate-900">Your channel analytics will appear here</h3>
-            <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-500">Enter your API key and a YouTube channel name, @handle, ID, or URL above to load channel totals and recent video performance.</p>
-          </section>
-        )}
-      </main>
-      <footer className="border-t border-slate-200 bg-white py-5">
-        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-2 px-5 text-xs text-slate-400 sm:flex-row lg:px-8">
-          <span>CreatorIQ · YouTube Analytics</span>
-          <span>Powered by YouTube Data API v3</span>
-        </div>
-      </footer>
-    </div>
-  );
+        <section className="glass-card table-card"><div className="table-heading"><div><span className="section-kicker">03 / VIDEO LIBRARY</span><h3>Latest videos</h3><p className="muted-copy">Public video-level statistics from YouTube Data API v3.</p></div><span className="count-chip">{channel.recentVideos.length} VIDEOS</span></div>
+          {channel.recentVideos.length ? <div className="table-scroll"><table><thead><tr><th>VIDEO</th><th>PUBLISHED</th><th>VIEWS</th><th>LIKES</th><th>COMMENTS</th></tr></thead><tbody>{channel.recentVideos.map(v=><tr key={v.videoId}><td><a className="video-link" href={v.url} target="_blank" rel="noreferrer">{v.thumbnail && <img src={v.thumbnail} alt=""/>}<span>{v.title}</span><ExternalLink size={13}/></a></td><td>{formatDate(v.publishedAt)}</td><td>{formatNumber(v.views)}</td><td>{formatNumber(v.likes)}</td><td>{formatNumber(v.comments)}</td></tr>)}</tbody></table></div> : <div className="empty-table">YouTube did not return recent public video statistics for this channel.</div>}
+        </section>
+        <p className="data-footnote">Data source: official YouTube Data API v3. Recent metrics cover up to the latest 10 uploads, not the channel's full history. Like and comment counts may be unavailable. Historical daily subscriber totals are not provided by this API.</p>
+      </>}
+
+      {!channel && !loading && !error && <section className="glass-panel empty-state"><div className="empty-icon"><BarChart3 size={27}/></div><span className="section-kicker">READY WHEN YOU ARE</span><h3>Your channel intelligence starts here.</h3><p>Enter your own API key and a YouTube channel name, @handle, ID, or URL to load live public statistics and recent video performance.</p><div className="empty-tags"><span><CheckCircle2 size={13}/> Channel metrics</span><span><CheckCircle2 size={13}/> Recent video stats</span><span><CheckCircle2 size={13}/> Engagement insights</span></div></section>}
+    </main>
+    <footer className="footer"><span>CreatorIQ <i/> YOUTUBE ANALYTICS</span><span>POWERED BY YOUTUBE DATA API V3</span></footer>
+  </div>;
 }
