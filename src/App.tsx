@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle, BarChart3, CalendarDays, CheckCircle2, ExternalLink, Eye, EyeOff,
   KeyRound, LoaderCircle, MessageCircle, Moon, Search, ShieldCheck, Sun,
-  ThumbsUp, TrendingUp, Users, Video, Activity,
+  ThumbsUp, TrendingUp, Users, Video, Activity, Download,
 } from 'lucide-react';
 
 type RecentVideo = {
@@ -44,6 +44,36 @@ function formatDate(value: string | null | undefined): string {
     year: 'numeric', month: 'short', day: 'numeric',
   });
 }
+function downloadFile(filename: string, contents: string, mimeType: string) {
+  const blob = new Blob([contents], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+function csvCell(value: string | number | null | undefined): string {
+  const text = value == null ? '' : String(value);
+  return `"${text.replace(/"/g, '""')}"`;
+}
+function exportChannelJson(channel: ChannelAnalytics, history: ChannelSnapshot[]) {
+  const report = { exportedAt: new Date().toISOString(), source: 'YouTube Data API v3', channel, history };
+  downloadFile(`creatoriq-${channel.channelId}-report.json`, JSON.stringify(report, null, 2), 'application/json;charset=utf-8');
+}
+function exportChannelCsv(channel: ChannelAnalytics, history: ChannelSnapshot[]) {
+  const rows = [
+    ['recordType', 'capturedAt', 'title', 'publishedAt', 'subscribers', 'totalViews', 'totalVideos', 'videoViews', 'likes', 'comments', 'videoUrl'],
+    ['channel', '', channel.title, channel.publishedAt, channel.subscribers, channel.views, channel.videos, '', '', '', channel.channelUrl],
+    ...history.map(snapshot => ['snapshot', snapshot.capturedAt, channel.title, '', snapshot.subscribers, snapshot.views, snapshot.videos, '', '', '', '']),
+    ...channel.recentVideos.map(video => ['video', '', video.title, video.publishedAt, '', '', '', video.views, video.likes, video.comments, video.url]),
+  ];
+  const csv = rows.map(row => row.map(value => csvCell(value)).join(',')).join('\\r\\n');
+  downloadFile(`creatoriq-${channel.channelId}-report.csv`, `\\uFEFF${csv}`, 'text/csv;charset=utf-8');
+}
+
 async function readApiResponse(response: Response): Promise<ApiPayload> {
   const raw = await response.text();
   if (!raw.trim()) {
@@ -274,7 +304,13 @@ export default function App() {
             <p className="channel-description">{channel.description || 'This channel has no public description.'}</p>
             <div className="channel-meta"><span>{channel.country || 'Country not provided'}</span><span><CalendarDays size={14}/> Joined {formatDate(channel.publishedAt)}</span><a href={channel.channelUrl} target="_blank" rel="noreferrer">Open channel <ExternalLink size={13}/></a></div>
           </div>
-          <div className="live-pill"><CheckCircle2 size={14}/> LIVE DATA</div>
+          <div className="channel-actions">
+            <div className="live-pill"><CheckCircle2 size={14}/> LIVE DATA</div>
+            <div className="export-actions">
+              <button type="button" className="export-button" onClick={() => exportChannelCsv(channel, channelHistory)}><Download size={15}/> Export CSV</button>
+              <button type="button" className="export-button" onClick={() => exportChannelJson(channel, channelHistory)}><Download size={15}/> Export JSON</button>
+            </div>
+          </div>
         </section>
 
         <section className="section-block">
