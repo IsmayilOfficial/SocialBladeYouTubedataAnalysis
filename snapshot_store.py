@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 DEFAULT_DB = Path(os.environ.get("CREATORIQ_DB_PATH", "creatoriq.db"))
@@ -31,18 +32,19 @@ def _connect(db_path=None):
 
 def save_snapshot(channel: dict, db_path=None) -> None:
     """Persist one successful live lookup; API keys and descriptions are never stored."""
-    with _connect(db_path) as conn:
-        conn.execute(
+    with closing(_connect(db_path)) as conn:
+        with conn:
+            conn.execute(
             """INSERT INTO channel_snapshots
                (channel_id, channel, subscribers, views, videos)
                VALUES (?, ?, ?, ?, ?)""",
             (channel["channel_id"], channel["channel"], channel.get("subscribers"),
              int(channel.get("views", 0)), int(channel.get("videos", 0))),
-        )
+            )
 
 
 def get_snapshots(channel_id: str, db_path=None):
-    with _connect(db_path) as conn:
+    with closing(_connect(db_path)) as conn:
         rows = conn.execute(
             """SELECT captured_at, channel_id, channel, subscribers, views, videos
                FROM channel_snapshots WHERE channel_id = ?
