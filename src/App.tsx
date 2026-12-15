@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle, BarChart3, CalendarDays, CheckCircle2, ExternalLink, Eye, EyeOff,
   KeyRound, LoaderCircle, MessageCircle, Moon, Search, ShieldCheck, Sun,
@@ -19,6 +19,18 @@ type ChannelAnalytics = {
   averageViewsPerVideo: number | null;
 };
 type ApiPayload = { channel?: ChannelAnalytics; error?: string };
+type ChannelSnapshot = { capturedAt: string; subscribers: number | null; views: number; videos: number };
+type SnapshotHistory = Record<string, ChannelSnapshot[]>;
+
+function TrendLine({ title, values, formatter }: { title: string; values: number[]; formatter: (value: number) => string }) {
+  const max = Math.max(...values, 1);
+  const min = Math.min(...values, 0);
+  const range = Math.max(max - min, 1);
+  const x = (index: number) => values.length === 1 ? 300 : 18 + index * (564 / (values.length - 1));
+  const y = (value: number) => 128 - ((value - min) / range) * 108;
+  const points = values.map((value, index) => `${x(index)},${y(value)}`).join(' ');
+  return <div className="trend-chart"><div className="trend-chart-heading"><span>{title}</span><strong>{formatter(values[values.length - 1] ?? 0)}</strong></div><svg viewBox="0 0 600 150" role="img" aria-label={`${title} history trend`}><line x1="12" y1="20" x2="588" y2="20"/><line x1="12" y1="74" x2="588" y2="74"/><line x1="12" y1="128" x2="588" y2="128"/><polyline points={points}/>{values.map((value,index)=><circle key={index} cx={x(index)} cy={y(value)} r="3.5"/>)}</svg><div className="trend-chart-foot"><span>{values.length} saved snapshots</span><span>Latest: {formatter(values[values.length - 1] ?? 0)}</span></div></div>;
+}
 
 function formatNumber(value: number | null | undefined): string {
   return value == null ? '—' : new Intl.NumberFormat('en-US', {
@@ -76,12 +88,43 @@ export default function App() {
   const [comparisonFailures, setComparisonFailures] = useState<string[]>([]);
   const [compareLoading, setCompareLoading] = useState(false);
   const [compareError, setCompareError] = useState<string | null>(null);
+  const [snapshotHistory, setSnapshotHistory] = useState<SnapshotHistory>({});
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('creatoriq.channelSnapshots.v1');
+      if (saved) setSnapshotHistory(JSON.parse(saved) as SnapshotHistory);
+    } catch { /* Browser storage may be unavailable; live analytics still work. */ }
+    finally { setHistoryLoaded(true); }
+  }, []);
+
+  useEffect(() => {
+    if (!historyLoaded) return;
+    try { window.localStorage.setItem('creatoriq.channelSnapshots.v1', JSON.stringify(snapshotHistory)); }
+    catch { /* Storage quota or privacy settings must not block channel lookups. */ }
+  }, [snapshotHistory, historyLoaded]);
+
+  const recordSnapshot = (item: ChannelAnalytics) => {
+    setSnapshotHistory(previous => {
+      const next = [...(previous[item.channelId] ?? []), {
+        capturedAt: new Date().toISOString(), subscribers: item.subscribers, views: item.views, videos: item.videos,
+      }];
+      return { ...previous, [item.channelId]: next.slice(-180) };
+    });
+  };
 
   const bars = useMemo(() => {
     if (!channel?.recentVideos.length) return [];
     const max = Math.max(...channel.recentVideos.map(v => v.views), 1);
     return channel.recentVideos.slice(0, 8).map(v => ({ ...v, width: Math.max(3, v.views / max * 100) }));
   }, [channel]);
+
+  const topVideos = useMemo(
+    () => channel ? [...channel.recentVideos].sort((a, b) => b.views - a.views).slice(0, 5) : [],
+    [channel],
+  );
+  const channelHistory = channel ? snapshotHistory[channel.channelId] ?? [] : [];
 
   const analyzeCompetitors = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -109,7 +152,7 @@ export default function App() {
           signal: AbortSignal.timeout(35000),
         });
         const payload = await readApiResponse(response);
-        if (payload.channel) successful.push(payload.channel);
+        if (payload.channel) { successful.push(payload.channel); recordSnapshot(payload.channel); }
         setCompetitors([...successful]);
       } catch {
         failed.push(channelReference);
@@ -133,6 +176,7 @@ export default function App() {
       });
       const payload = await readApiResponse(response);
       setChannel(payload.channel!);
+      recordSnapshot(payload.channel!);
     } catch (err) {
       const message = err instanceof Error
         ? (err.name === 'TimeoutError' ? 'The lookup took too long. Check your connection and try again.' : err.message)
@@ -213,7 +257,7 @@ export default function App() {
               <td>{item.subscribers == null ? 'Hidden' : formatNumber(item.subscribers)}</td><td>{formatNumber(item.views)}</td><td>{formatNumber(item.videos)}</td><td><strong>{formatNumber(item.averageRecentViews)}</strong></td><td>{item.recentEngagementRate == null ? '—' : item.recentEngagementRate + '%'}</td><td>{formatDate(item.latestUploadAt)}</td>
             </tr>)}
           </tbody></table></div>
-          <p className="compare-disclaimer">This is a snapshot comparison, not a subscriber-growth ranking. YouTube Data API v3 provides current public totals, not historical daily channel totals. Recent average views are based on up to 10 latest uploads.</p>
+          <p className="compare-disclaimer">This is a snapshot comparison, not a subscriber-growth ranking. YouTube Data API v3 provides current public totals, not historical daily channel totals. Recent average views are based on up to 25 latest uploads.</p>
         </div>}
       </section>
 
@@ -243,6 +287,34 @@ export default function App() {
           </div>
         </section>
 
+        <section className="glass-panel history-panel">
+          <div className="section-heading"><div><span className="section-kicker">02 / HISTORICAL INTELLIGENCE</span><h3>Channel growth history</h3></div><span className="section-note">YOUR SAVED SNAPSHOTS</span></div>
+          {channelHistory.length >= 2 ? <div className="history-content">
+            <div className="history-stat-row">
+              <div><span>First recorded</span><strong>{formatDate(channelHistory[0].capturedAt)}</strong></div>
+              <div><span>Latest recorded</span><strong>{formatDate(channelHistory[channelHistory.length - 1].capturedAt)}</strong></div>
+              <div><span>Snapshots</span><strong>{channelHistory.length}</strong></div>
+            </div>
+            {channelHistory.some(s => s.subscribers != null) && <TrendLine title="Subscriber count" values={channelHistory.filter(s => s.subscribers != null).map(s => s.subscribers as number)} formatter={formatNumber}/>}
+            <TrendLine title="Lifetime channel views" values={channelHistory.map(s => s.views)} formatter={formatNumber}/>
+            <TrendLine title="Published videos" values={channelHistory.map(s => s.videos)} formatter={formatNumber}/>
+          </div> : <div className="history-empty"><Activity size={22}/><strong>{channelHistory.length === 1 ? 'Your first snapshot is saved.' : 'Start building a channel timeline.'}</strong><span>Each successful lookup saves public totals in this browser. Run another lookup later to see changes over time. Your API key is never stored with these snapshots.</span></div>}
+          <p className="compare-disclaimer">History begins when you use CreatorIQ and is stored locally in this browser. It cannot reconstruct data from before your first snapshot. Clearing browser storage removes this history.</p>
+        </section>
+
+        <section className="glass-panel video-insights-panel">
+          <div className="section-heading"><div><span className="section-kicker">03 / CONTENT INTELLIGENCE</span><h3>Top-performing recent videos</h3></div><span className="section-note">TOP 5 BY PUBLIC VIEWS</span></div>
+          {topVideos.length ? <div className="top-video-list">{topVideos.map((video,index)=><a className="top-video-row" key={video.videoId} href={video.url} target="_blank" rel="noreferrer">
+            <span className="video-rank">{String(index+1).padStart(2,'0')}</span>
+            {video.thumbnail && <img src={video.thumbnail} alt=""/>}
+            <span className="top-video-title">{video.title}<small>{formatDate(video.publishedAt)}</small></span>
+            <span className="top-video-views"><strong>{formatNumber(video.views)}</strong><small>VIEWS</small></span>
+            <span className="top-video-engagement"><strong>{video.views > 0 && (video.likes != null || video.comments != null) ? (((video.likes ?? 0) + (video.comments ?? 0)) / video.views * 100).toFixed(2) + '%' : '—'}</strong><small>ENGAGEMENT</small></span>
+            <ExternalLink size={14}/>
+          </a>)}</div> : <div className="history-empty">No public recent video data was returned.</div>}
+          <p className="compare-disclaimer">Ranked by public view count among the latest videos returned by YouTube. This is not an all-time ranking of every video on the channel.</p>
+        </section>
+
         <section className="section-block">
           <div className="section-heading"><div><span className="section-kicker">02 / PERFORMANCE</span><h3>Recent video performance</h3></div><span className="section-note">LATEST {channel.recentVideoCount} UPLOADS</span></div>
           <div className="metrics-grid">
@@ -263,7 +335,7 @@ export default function App() {
         <section className="glass-card table-card"><div className="table-heading"><div><span className="section-kicker">03 / VIDEO LIBRARY</span><h3>Latest videos</h3><p className="muted-copy">Public video-level statistics from YouTube Data API v3.</p></div><span className="count-chip">{channel.recentVideos.length} VIDEOS</span></div>
           {channel.recentVideos.length ? <div className="table-scroll"><table><thead><tr><th>VIDEO</th><th>PUBLISHED</th><th>VIEWS</th><th>LIKES</th><th>COMMENTS</th></tr></thead><tbody>{channel.recentVideos.map(v=><tr key={v.videoId}><td><a className="video-link" href={v.url} target="_blank" rel="noreferrer">{v.thumbnail && <img src={v.thumbnail} alt=""/>}<span>{v.title}</span><ExternalLink size={13}/></a></td><td>{formatDate(v.publishedAt)}</td><td>{formatNumber(v.views)}</td><td>{formatNumber(v.likes)}</td><td>{formatNumber(v.comments)}</td></tr>)}</tbody></table></div> : <div className="empty-table">YouTube did not return recent public video statistics for this channel.</div>}
         </section>
-        <p className="data-footnote">Data source: official YouTube Data API v3. Recent metrics cover up to the latest 10 uploads, not the channel's full history. Like and comment counts may be unavailable. Historical daily subscriber totals are not provided by this API.</p>
+        <p className="data-footnote">Data source: official YouTube Data API v3. Recent metrics cover up to the latest 25 uploads, not the channel's full history. Like and comment counts may be unavailable. Historical daily subscriber totals are not provided by this API.</p>
       </>}
 
       {!channel && !loading && !error && <section className="glass-panel empty-state"><div className="empty-icon"><BarChart3 size={27}/></div><span className="section-kicker">READY WHEN YOU ARE</span><h3>Your channel intelligence starts here.</h3><p>Enter your own API key and a YouTube channel name, @handle, ID, or URL to load live public statistics and recent video performance.</p><div className="empty-tags"><span><CheckCircle2 size={13}/> Channel metrics</span><span><CheckCircle2 size={13}/> Recent video stats</span><span><CheckCircle2 size={13}/> Engagement insights</span></div></section>}

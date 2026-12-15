@@ -6,10 +6,13 @@ CreatorIQ is a focused YouTube channel analytics dashboard powered exclusively b
 - Bring your own YouTube Data API v3 key; each user enters their own key at runtime.
 - Search channels by name, @handle, channel ID, or YouTube channel URL.
 - Channel overview: subscribers (when public), lifetime views, video count, average lifetime views per upload, country, channel creation date, and channel metadata.
-- Recent video performance for up to the latest 10 uploads: views, likes, comments, average views, average likes, average comments, and recent engagement rate.
+- Recent video performance for up to the latest 25 uploads: views, likes, comments, average views, average likes, average comments, and recent engagement rate.
 - Relative views comparison for recent uploads.
-- Competitor intelligence: compare 2–5 public channels by subscriber count, lifetime views, video count, average views across up to 10 recent uploads, recent engagement, and latest upload date.
-- Responsive, premium dashboard UI.
+- Competitor intelligence: compare 2–5 public channels by subscriber count, lifetime views, video count, average views across up to 25 recent uploads, recent engagement, and latest upload date.
+- Historical growth tracking using browser-local snapshots for subscribers, lifetime views, and video totals.
+- Top-performing recent video ranking based on public views, including per-video engagement where available.
+- Expanded recent video analysis to up to 25 latest uploads.
+- Responsive, premium glass dashboard UI with Dark and Light themes.
 
 ## Run locally
 ```bash
@@ -36,7 +39,7 @@ The key is held in the browser page's React state and sent to the server only fo
 
 ## Statistics and limitations
 - Channel totals come from YouTube's public channel statistics.
-- Recent video metrics cover up to the latest 10 uploads returned by the channel's uploads playlist.
+- Recent video metrics cover up to the latest 25 uploads returned by the channel's uploads playlist.
 - Likes and comments can be unavailable when the channel or video disables/hides them.
 - Subscriber counts may be hidden by the channel owner.
 - YouTube Data API v3 does not provide historical daily subscriber or view totals. The dashboard does not invent historical trends or forecasts.
@@ -57,3 +60,15 @@ The key is held in the browser page's React state and sent to the server only fo
 - Exact `@handles` and channel IDs are preferred; channel-name search uses additional YouTube API quota.
 - Requests are processed sequentially to avoid sending a burst of API requests.
 - The comparison is a current snapshot. It does not claim subscriber growth rates because YouTube Data API v3 does not provide historical daily channel totals. Historical growth comparisons will require CreatorIQ to collect and retain snapshots over time.
+
+## Historical growth tracking
+- Every successful channel lookup, including competitor lookups, records a timestamped snapshot of public subscriber count (when visible), lifetime views, and video count.
+- Snapshots are stored in the current browser's local storage, not on the server. The API key is never included.
+- The history charts become meaningful after at least two lookups of the same channel at different times.
+- History starts when the user begins using CreatorIQ; it cannot recreate historical statistics from before the first saved snapshot.
+- Each channel retains up to 180 snapshots in that browser. Clearing browser site data or changing browsers/devices removes or separates this local history.
+
+## Video intelligence
+- CreatorIQ requests up to 25 latest uploads and ranks the five highest-viewed videos within that recent set.
+- The ranking includes views and a simple public engagement ratio ((likes + comments) / views) when the relevant statistics are available.
+- This is not an all-time channel ranking and does not provide private YouTube Analytics metrics such as watch time, revenue, or audience demographics.
