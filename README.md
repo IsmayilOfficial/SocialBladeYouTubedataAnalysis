@@ -74,6 +74,11 @@ The key is held in the browser page's React state and sent to the server only fo
 - This is not an all-time channel ranking and does not provide private YouTube Analytics metrics such as watch time, revenue, or audience demographics.
 
 
+## Advanced Report Builder
+- Build a custom CSV or JSON export by selecting channel overview, recent performance summary, recent video library, locally saved historical snapshots, and public profile audit sections.
+- Give each report a custom filename/title and exclude sections that are not needed.
+- Reports contain only currently available public YouTube Data API data and optional local browser snapshots. Hidden metrics are not inferred.
+
 ## Exporting reports
 - After analyzing a channel, use **Export CSV** to download a spreadsheet-friendly report containing the current channel totals, saved browser-local snapshots, and up to 25 recent video records.
 - Use **Export JSON** to download the complete structured channel response together with the saved snapshot history and export timestamp.
