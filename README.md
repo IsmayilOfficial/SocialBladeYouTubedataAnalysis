@@ -78,3 +78,10 @@ The key is held in the browser page's React state and sent to the server only fo
 - After analyzing a channel, use **Export CSV** to download a spreadsheet-friendly report containing the current channel totals, saved browser-local snapshots, and up to 25 recent video records.
 - Use **Export JSON** to download the complete structured channel response together with the saved snapshot history and export timestamp.
 - Exports are generated locally in the browser. They do not include the API key.
+
+## Channel performance signals
+- Compares average views across the latest returned uploads with the channel's lifetime views-per-upload baseline.
+- Reports the observed public engagement ratio when required metrics are available.
+- Estimates the average interval between publication dates in the recent-video sample.
+- After multiple local snapshots, shows the change in lifetime views since the first saved snapshot.
+- These are descriptive calculations, not predictions, official YouTube scores, or industry benchmarks.
