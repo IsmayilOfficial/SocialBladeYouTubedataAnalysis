@@ -15,7 +15,6 @@ import {
   TrendingUp,
   Users,
   Video,
-  Youtube,
 } from 'lucide-react';
 
 type RecentVideo = {
@@ -128,7 +127,7 @@ export default function App() {
       <header className="border-b border-slate-200/80 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 lg:px-8">
           <div className="flex items-center gap-3">
-            <div className="rounded-2xl bg-red-50 p-2.5 text-red-600"><Youtube className="h-6 w-6" /></div>
+            <div className="rounded-2xl bg-red-50 p-2.5 text-red-600"><Video className="h-6 w-6" /></div>
             <div>
               <h1 className="text-lg font-bold tracking-tight">CreatorIQ</h1>
               <p className="text-xs text-slate-500">YouTube channel intelligence</p>
@@ -202,7 +201,7 @@ export default function App() {
               <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
                 {channel.thumbnail
                   ? <img src={channel.thumbnail} alt="" className="h-20 w-20 rounded-2xl object-cover shadow-sm" />
-                  : <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600"><Youtube className="h-9 w-9" /></div>}
+                  : <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600"><Video className="h-9 w-9" /></div>}
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-3">
                     <h3 className="text-2xl font-bold tracking-tight text-slate-950">{channel.title}</h3>
