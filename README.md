@@ -180,3 +180,10 @@ The key is held in the browser page's React state and sent to the server only fo
 - Browse a month grid, select a day, see its planned items, and review the next upcoming ideas and uploads.
 - Calendar items are saved in the current browser's local storage. They are not synced across devices, sent to CreatorIQ, or published/scheduled on YouTube.
 - The calendar is a planning workspace and does not imply access to YouTube Studio scheduling or private channel analytics.
+
+
+## Video Idea Generator
+- Generate title concepts for long-form videos, Shorts, and live streams using selectable educational, story, challenge, or curiosity angles.
+- Topic suggestions are derived from recurring words in the recent public video-title sample already loaded by the app.
+- Copy a title or save it as an Idea in the Smart Content Calendar (default target date: seven days ahead).
+- The generator is template-based and runs locally; it is not a generative AI service and does not query search volume, transcripts, audience demographics, or private YouTube Analytics.
