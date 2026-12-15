@@ -106,12 +106,14 @@ st.write("")
 
 if page=="Live channel lookup":
     from youtube_api import get_channel, YouTubeAPIError
+    from snapshot_store import save_snapshot, get_snapshots
     st.subheader("Live YouTube channel lookup")
     st.caption("Fetches current public channel statistics using the official YouTube Data API v3.")
     reference=st.text_input("Channel name, @handle, channel ID, or YouTube URL",placeholder="https://www.youtube.com/@YouTube")
     if st.button("Fetch channel statistics",type="primary",disabled=not bool(api_key.strip() and reference.strip())):
         try:
             st.session_state["creatoriq_live_channel"]=get_channel(reference,api_key)
+            save_snapshot(st.session_state["creatoriq_live_channel"])
             st.session_state.pop("creatoriq_live_error",None)
         except YouTubeAPIError as exc:
             st.session_state["creatoriq_live_error"]=str(exc)
@@ -130,9 +132,25 @@ if page=="Live channel lookup":
         m2.metric("Total views",f"{live['views']:,}")
         m3.metric("Videos",f"{live['videos']:,}")
         st.write({"Channel ID":live["channel_id"],"Country":live["country"],"Created":live["published_at"][:10] if live["published_at"] else "Unknown","Custom URL":live["custom_url"] or "Not provided"})
-        st.info("These are current channel totals, not historical daily snapshots. YouTube does not provide historical subscriber/view series through this endpoint.")
-        snapshot=pd.DataFrame([{"date":pd.Timestamp.now().date(),"channel":live["channel"],"subscribers":live["subscribers"] or 0,"views":live["views"],"videos":live["videos"],"channel_id":live["channel_id"]}])
-        st.download_button("Download this snapshot (CSV)",snapshot.to_csv(index=False).encode("utf-8"),"youtube-channel-snapshot.csv","text/csv")
+        history=get_snapshots(live["channel_id"])
+        history_df=pd.DataFrame(history)
+        if not history_df.empty:
+            history_df["captured_at"]=pd.to_datetime(history_df["captured_at"],utc=True)
+            st.subheader("Collected channel history")
+            st.caption("Each successful lookup is saved locally in SQLite. Revisit this channel over time to build your own history.")
+            if len(history_df)>1:
+                if history_df["subscribers"].notna().any():
+                    fig=px.line(history_df,x="captured_at",y="subscribers",markers=True,title="Subscriber snapshots")
+                    fig.update_layout(template=plotly_template,paper_bgcolor="rgba(0,0,0,0)",plot_bgcolor="rgba(0,0,0,0)")
+                    st.plotly_chart(fig,use_container_width=True)
+                fig=px.line(history_df,x="captured_at",y="views",markers=True,title="Total views snapshots")
+                fig.update_layout(template=plotly_template,paper_bgcolor="rgba(0,0,0,0)",plot_bgcolor="rgba(0,0,0,0)")
+                st.plotly_chart(fig,use_container_width=True)
+            else:
+                st.info("One snapshot saved. Look up this channel again later to start seeing its growth trend.")
+            st.dataframe(history_df,use_container_width=True,hide_index=True)
+            st.download_button("Download channel history (CSV)",history_df.to_csv(index=False).encode("utf-8"),"youtube-channel-history.csv","text/csv")
+        st.caption("History is stored in the app's local SQLite database. On temporary hosting platforms, local files may be reset during redeployment.")
     else:
         st.markdown("**How to get an API key**")
         st.markdown("""1. Open [Google Cloud Console](https://console.cloud.google.com/).
