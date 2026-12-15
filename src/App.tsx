@@ -742,6 +742,61 @@ function VideoIdeaGenerator({ channel }: { channel: ChannelAnalytics }) {
 
 
 
+
+function DataCoveragePanel({ channel, snapshots }: { channel: ChannelAnalytics; snapshots: ChannelSnapshot[] }) {
+  const coverage = useMemo(() => {
+    const videos = channel.recentVideos;
+    const total = videos.length;
+    const dated = videos.filter(video => video.publishedAt && Number.isFinite(new Date(video.publishedAt).getTime())).length;
+    const likes = videos.filter(video => video.likes != null).length;
+    const comments = videos.filter(video => video.comments != null).length;
+    const profileFields = [
+      { label: 'Channel description', available: Boolean(channel.description.trim()) },
+      { label: 'Custom channel URL', available: Boolean(channel.customUrl?.trim()) },
+      { label: 'Channel thumbnail', available: Boolean(channel.thumbnail) },
+      { label: 'Country', available: Boolean(channel.country?.trim()) },
+    ];
+    const rows = [
+      { label: 'Upload dates', count: dated, total, detail: 'Used for publishing rhythm and video age calculations.' },
+      { label: 'Public likes', count: likes, total, detail: 'Used only where YouTube returns a visible like count.' },
+      { label: 'Public comments', count: comments, total, detail: 'Used only where YouTube returns a visible comment count.' },
+      { label: 'Channel profile fields', count: profileFields.filter(field => field.available).length, total: profileFields.length, detail: 'Description, custom URL, thumbnail, and country.' },
+    ];
+    return {
+      rows,
+      dated,
+      likes,
+      comments,
+      total,
+      hiddenSubscribers: channel.subscribers == null,
+      snapshots: snapshots.length,
+      profileFields,
+    };
+  }, [channel, snapshots]);
+  return <section className="glass-panel data-coverage-panel">
+    <div className="section-heading">
+      <div><span className="section-kicker">09 / DATA TRANSPARENCY</span><h3>Data coverage & availability</h3><p className="muted-copy">See exactly which public fields are available to power CreatorIQ insights.</p></div>
+      <span className="section-note"><ShieldCheck size={12}/> SOURCE-AWARE ANALYSIS</span>
+    </div>
+    <div className="coverage-summary-grid">
+      <article><span>Recent videos sampled</span><strong>{coverage.total}</strong><small>Returned by the YouTube Data API</small></article>
+      <article><span>Saved history snapshots</span><strong>{coverage.snapshots}</strong><small>Stored locally in this browser</small></article>
+      <article><span>Subscriber count</span><strong>{coverage.hiddenSubscribers ? 'Hidden' : formatNumber(channel.subscribers)}</strong><small>{coverage.hiddenSubscribers ? 'Not publicly available' : 'Public channel total'}</small></article>
+    </div>
+    <div className="coverage-list">
+      {coverage.rows.map(row => {
+        const percent = row.total ? Math.round(row.count / row.total * 100) : 0;
+        return <article key={row.label}>
+          <div className="coverage-row-heading"><strong>{row.label}</strong><b>{row.count} <span>/ {row.total}</span></b></div>
+          <div className="coverage-track" role="progressbar" aria-label={row.label} aria-valuemin={0} aria-valuemax={row.total} aria-valuenow={row.count}><span style={{width: percent + '%'}}/></div>
+          <p>{row.detail}</p>
+        </article>;
+      })}
+    </div>
+    <div className="coverage-footnote"><Eye size={14}/><span>Unavailable public fields are shown as unavailable, never assumed to be zero. Coverage describes this returned sample only; it is not an estimate of total channel data or private YouTube Analytics access.</span></div>
+  </section>;
+}
+
 export default function App() {
   const [apiKey, setApiKey] = useState('');
   const [showApiKey, setShowApiKey] = useState(false);
@@ -1148,6 +1203,7 @@ export default function App() {
         </section>
 
         <ChannelHealthScore channel={channel} snapshots={channelHistory} />
+        <DataCoveragePanel channel={channel} snapshots={channelHistory} />
         <ContentStrategyAnalyzer channel={channel} />
         <VideoIdeaGenerator channel={channel} />
         <SmartContentCalendar />

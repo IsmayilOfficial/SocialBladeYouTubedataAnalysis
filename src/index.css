@@ -435,3 +435,22 @@ a.engagement-breakdown-row:hover{background:rgba(130,145,255,.07)}
 .history-change-grid article>strong{display:block;margin:7px 0 4px;font-size:clamp(19px,2vw,25px);letter-spacing:-.6px;font-variant-numeric:tabular-nums}
 .history-change-grid article>strong.is-positive{color:#55d6a1}
 @media(max-width:640px){.history-toolbar{align-items:stretch}.history-range-control{width:100%;justify-content:space-between}.history-range-control button{flex:1}.history-toolbar>.export-button{justify-content:center}.history-change-grid{grid-template-columns:1fr}.history-change-grid article{padding:13px 14px}}
+
+
+/* Public data coverage and availability */
+.data-coverage-panel{overflow:hidden}
+.coverage-summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0}
+.coverage-summary-grid article{min-width:0;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--glass-strong)}
+.coverage-summary-grid article>span,.coverage-summary-grid article>small{display:block;color:var(--muted);font-size:10px}
+.coverage-summary-grid article>strong{display:block;margin:8px 0 5px;font-size:clamp(20px,2.2vw,27px);letter-spacing:-.6px;overflow-wrap:anywhere}
+.coverage-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px}
+.coverage-list article{min-width:0}
+.coverage-row-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:9px;font-size:11px}
+.coverage-row-heading b{font-variant-numeric:tabular-nums}
+.coverage-row-heading b span{color:var(--muted);font-weight:500}
+.coverage-track{height:7px;overflow:hidden;border-radius:99px;background:var(--input);border:1px solid var(--line)}
+.coverage-track span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#7c8dff,#a78bfa);transition:width .3s ease}
+.coverage-list article>p{margin:7px 0 0;color:var(--muted);font-size:10px;line-height:1.55}
+.coverage-footnote{display:flex;align-items:flex-start;gap:9px;margin-top:20px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--glass-strong);color:var(--muted);font-size:10px;line-height:1.6}
+.coverage-footnote svg{flex:0 0 auto;margin-top:1px;color:var(--accent)}
+@media(max-width:640px){.coverage-summary-grid{grid-template-columns:1fr}.coverage-list{grid-template-columns:1fr;gap:16px}}
