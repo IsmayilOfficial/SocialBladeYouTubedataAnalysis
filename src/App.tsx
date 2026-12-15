@@ -261,6 +261,46 @@ function ChannelMilestoneTracker({ channel }: { channel: ChannelAnalytics }) {
 }
 
 
+
+function CompetitorBenchmarkInsights({ channels, primaryChannelId }: { channels: ChannelAnalytics[]; primaryChannelId?: string }) {
+  const benchmarks = useMemo(() => channels.map(channel => {
+    const sortedViews = channel.recentVideos.map(video => video.views).sort((a, b) => a - b);
+    const middle = Math.floor(sortedViews.length / 2);
+    const medianViews = sortedViews.length
+      ? (sortedViews.length % 2 ? sortedViews[middle] : (sortedViews[middle - 1] + sortedViews[middle]) / 2)
+      : null;
+    const dates = channel.recentVideos
+      .filter(video => video.publishedAt && Number.isFinite(new Date(video.publishedAt).getTime()))
+      .map(video => new Date(video.publishedAt!).getTime())
+      .sort((a, b) => b - a);
+    const gaps = dates.slice(0, -1).map((date, index) => (date - dates[index + 1]) / 86400000).filter(gap => gap >= 0).sort((a, b) => a - b);
+    const medianGap = gaps.length ? (gaps.length % 2 ? gaps[Math.floor(gaps.length / 2)] : (gaps[gaps.length / 2 - 1] + gaps[gaps.length / 2]) / 2) : null;
+    return {
+      channel,
+      medianViews,
+      viewsPerSubscriber: channel.subscribers && channel.averageRecentViews != null ? channel.averageRecentViews / channel.subscribers : null,
+      medianGap,
+      sampleSize: channel.recentVideos.length,
+    };
+  }), [channels]);
+  const ranked = [...benchmarks].sort((a, b) => (b.viewsPerSubscriber ?? -1) - (a.viewsPerSubscriber ?? -1));
+  return <section className="competitor-benchmark-panel">
+    <div className="competitor-benchmark-heading"><div><span className="section-kicker">BENCHMARKING 2.0</span><strong>Normalized channel comparison</strong><p>Compare recent video performance relative to channel size—not just total audience.</p></div><span>{benchmarks.length} channels</span></div>
+    <div className="competitor-benchmark-table-wrap"><table className="competitor-benchmark-table"><thead><tr><th>CHANNEL</th><th>MEDIAN RECENT VIEWS</th><th>AVG VIEWS / SUBSCRIBER</th><th>MEDIAN UPLOAD GAP</th><th>ENGAGEMENT</th><th>SAMPLE</th></tr></thead><tbody>
+      {ranked.map((item, index) => <tr key={item.channel.channelId}>
+        <td><strong>{item.channel.title}</strong>{item.channel.channelId === primaryChannelId && <small>YOUR CHANNEL</small>}</td>
+        <td>{formatNumber(item.medianViews)}</td>
+        <td><strong>{item.viewsPerSubscriber == null ? 'Unavailable' : item.viewsPerSubscriber.toFixed(3) + '×'}</strong>{index === 0 && item.viewsPerSubscriber != null && <small>HIGHEST RATIO</small>}</td>
+        <td>{item.medianGap == null ? '—' : (item.medianGap < 1 ? '<1' : Math.round(item.medianGap)) + ' days'}</td>
+        <td>{item.channel.recentEngagementRate == null ? '—' : item.channel.recentEngagementRate.toFixed(2) + '%'}</td>
+        <td>{item.sampleSize} videos</td>
+      </tr>)}
+    </tbody></table></div>
+    <p className="compare-disclaimer">Views per subscriber is a rough public-data ratio, not a unique-viewer reach rate: views can include repeat viewers and non-subscribers. Median views and upload gaps use only the latest returned sample. Hidden subscriber counts or missing dates are shown as unavailable rather than estimated.</p>
+  </section>;
+}
+
+
 function EngagementBreakdownAnalyzer({ channel }: { channel: ChannelAnalytics }) {
   const eligible = channel.recentVideos.filter(video => video.views > 0 && (video.likes != null || video.comments != null));
   const likeSample = eligible.filter(video => video.likes != null);
@@ -910,6 +950,7 @@ export default function App() {
             <div><span className="section-kicker">LIVE COMPARISON</span><strong>{competitors.length} channels analyzed</strong></div>
             <span className="count-chip">SORTED BY RECENT AVERAGE VIEWS</span>
           </div>
+          <CompetitorBenchmarkInsights channels={channel ? [channel, ...competitors] : competitors} primaryChannelId={channel?.channelId} />
           <div className="table-scroll"><table className="comparison-table"><thead><tr><th>CHANNEL</th><th>SUBSCRIBERS</th><th>TOTAL VIEWS</th><th>VIDEOS</th><th>AVG. RECENT VIEWS</th><th>ENGAGEMENT</th><th>LATEST UPLOAD</th></tr></thead><tbody>
             {[...competitors].sort((a,b)=>(b.averageRecentViews ?? -1)-(a.averageRecentViews ?? -1)).map((item,index)=><tr key={item.channelId}>
               <td><a className="competitor-name" href={item.channelUrl} target="_blank" rel="noreferrer">{item.thumbnail && <img src={item.thumbnail} alt=""/>}<span>{item.title}{index===0 && <small>TOP RECENT REACH</small>}</span><ExternalLink size={12}/></a></td>

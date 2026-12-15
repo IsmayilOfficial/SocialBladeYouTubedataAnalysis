@@ -55,6 +55,12 @@ The key is held in the browser page's React state and sent to the server only fo
 - Lookup errors show actionable messages for HTTP failures, empty responses, invalid upstream payloads, and timeouts.
 - The interface uses a responsive frosted-glass layout with Dark and Light appearance modes.
 
+## Competitor Benchmarking 2.0
+- Extend side-by-side comparisons with median recent video views, median upload interval, public engagement rate, and average recent views relative to public subscriber count.
+- Include the current channel as a reference when it is already loaded.
+- Keep sample sizes visible and label unavailable metrics instead of estimating them.
+- The views-per-subscriber ratio is a rough comparison signal, not unique-viewer reach or proof of subscriber engagement.
+
 ## Competitor comparison
 - Enter 2–5 channel references separated by commas or new lines in the Competitor Intelligence section.
 - Exact `@handles` and channel IDs are preferred; channel-name search uses additional YouTube API quota.
