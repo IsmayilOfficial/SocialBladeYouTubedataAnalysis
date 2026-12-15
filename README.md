@@ -45,3 +45,8 @@ The key is held in the browser page's React state and sent to the server only fo
 ## Security notes
 - Keep API keys private. If a key was exposed in a screenshot, chat, or public repository, revoke it and create a replacement.
 - Restrict the key to YouTube Data API v3 and, for deployed applications, configure suitable application restrictions for your hosting setup.
+
+## Request handling and interface
+- The browser and server safely handle empty or non-JSON responses instead of calling `response.json()` blindly.
+- Lookup errors show actionable messages for HTTP failures, empty responses, invalid upstream payloads, and timeouts.
+- The interface uses a responsive frosted-glass layout with Dark and Light appearance modes.
