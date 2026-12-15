@@ -127,3 +127,10 @@ The key is held in the browser page's React state and sent to the server only fo
 - Shows how many sampled videos are at least 1.5 times, or at most half, of the sample median.
 - Requires at least three recent uploads and a non-zero median to show relative comparisons.
 - Uses current public lifetime views and does not adjust for video age, topic, format, impressions, or promotion. These are descriptive signals, not quality judgments or causal explanations.
+
+
+## Video Title Lab
+- Provides an interactive title draft field with a live character counter and a simple YouTube-style text preview.
+- Checks the 100-character title limit, word count, hashtag count, and repeated punctuation patterns.
+- The title is analyzed locally in the browser and does not trigger an API request or change a published video.
+- The preview is illustrative. These drafting checks are not ranking factors, SEO guarantees, or predictions of views.
