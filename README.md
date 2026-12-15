@@ -2,6 +2,21 @@
 
 CreatorIQ is a focused YouTube channel analytics dashboard powered exclusively by the official **YouTube Data API v3**. The old SocialBlade scraping and HTML-inspection workflow has been removed from the web application.
 
+## Developer documentation
+
+- [Developer handoff](docs/DEVELOPER_HANDOFF.md) — architecture, data flow, existing features, tools, setup, engineering rules, and continuation guidance.
+- [QA plan](docs/QA_PLAN.md) — automated checks, manual release checklist, security/privacy, accessibility, compatibility, and stress testing.
+- [Future roadmap](docs/ROADMAP.md) — proposed work organized into implementation sprints.
+
+## Quality checks
+
+```bash
+npm run qa                 # Type-check, production build, HTTP smoke, and local stress regression
+npm run qa:python          # Python compile checks and unit/storage stress tests (after pip install -r requirements.txt)
+```
+
+The HTTP stress check is intentionally local and bounded; it does not load-test YouTube or claim production capacity.
+
 ## Features
 - Bring your own YouTube Data API v3 key; each user enters their own key at runtime.
 - Search channels by name, @handle, channel ID, or YouTube channel URL.
