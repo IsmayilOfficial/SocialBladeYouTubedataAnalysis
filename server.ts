@@ -75,8 +75,8 @@ function parseChannelReference(reference: string):
   // Treat URL-shaped input as a URL and reject spoofed hosts/schemes instead of
   // silently falling back to a YouTube channel-name search.
   const looksLikeUrl = input.includes('://')
-    || /^(?:www\\.|m\\.)?youtube\\.com\\//i.test(input)
-    || /^[a-z0-9.-]+\\.[a-z]{2,}\\//i.test(input);
+    || /^(?:www\.|m\.)?youtube\.com\//i.test(input)
+    || /^[a-z0-9.-]+\.[a-z]{2,}\//i.test(input);
   if (looksLikeUrl) {
     try {
       const parsed = new URL(input.includes('://') ? input : `https://${input}`);
