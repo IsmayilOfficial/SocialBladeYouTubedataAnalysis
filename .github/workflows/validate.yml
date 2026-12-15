@@ -1,0 +1,24 @@
+name: Python validation
+
+on:
+  push:
+    branches: [master, modern-analytics-platform]
+  pull_request:
+    branches: [master]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Compile application
+        run: python -m compileall -q app.py youtube_api.py snapshot_store.py tests
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
