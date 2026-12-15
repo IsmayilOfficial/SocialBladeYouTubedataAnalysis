@@ -173,3 +173,10 @@ The key is held in the browser page's React state and sent to the server only fo
 - Shows category-level point contributions and the largest available improvement opportunity.
 - Uses only public channel/video fields and saved snapshots; no additional YouTube API calls.
 - This is a documented product heuristic, not an official YouTube metric, creator-quality rating, or growth prediction. Hidden interaction counts are treated as unavailable.
+
+
+## Smart Content Calendar
+- Add, edit, and delete content ideas or planned uploads with a date, format (long-form, Shorts, or Live), status, and private notes.
+- Browse a month grid, select a day, see its planned items, and review the next upcoming ideas and uploads.
+- Calendar items are saved in the current browser's local storage. They are not synced across devices, sent to CreatorIQ, or published/scheduled on YouTube.
+- The calendar is a planning workspace and does not imply access to YouTube Studio scheduling or private channel analytics.
