@@ -251,7 +251,7 @@ export default function App() {
               <td>{item.subscribers == null ? 'Hidden' : formatNumber(item.subscribers)}</td><td>{formatNumber(item.views)}</td><td>{formatNumber(item.videos)}</td><td><strong>{formatNumber(item.averageRecentViews)}</strong></td><td>{item.recentEngagementRate == null ? '—' : item.recentEngagementRate + '%'}</td><td>{formatDate(item.latestUploadAt)}</td>
             </tr>)}
           </tbody></table></div>
-          <p className="compare-disclaimer">This is a snapshot comparison, not a subscriber-growth ranking. YouTube Data API v3 provides current public totals, not historical daily channel totals. Recent average views are based on up to 10 latest uploads.</p>
+          <p className="compare-disclaimer">This is a snapshot comparison, not a subscriber-growth ranking. YouTube Data API v3 provides current public totals, not historical daily channel totals. Recent average views are based on up to 25 latest uploads.</p>
         </div>}
       </section>
 
@@ -329,7 +329,7 @@ export default function App() {
         <section className="glass-card table-card"><div className="table-heading"><div><span className="section-kicker">03 / VIDEO LIBRARY</span><h3>Latest videos</h3><p className="muted-copy">Public video-level statistics from YouTube Data API v3.</p></div><span className="count-chip">{channel.recentVideos.length} VIDEOS</span></div>
           {channel.recentVideos.length ? <div className="table-scroll"><table><thead><tr><th>VIDEO</th><th>PUBLISHED</th><th>VIEWS</th><th>LIKES</th><th>COMMENTS</th></tr></thead><tbody>{channel.recentVideos.map(v=><tr key={v.videoId}><td><a className="video-link" href={v.url} target="_blank" rel="noreferrer">{v.thumbnail && <img src={v.thumbnail} alt=""/>}<span>{v.title}</span><ExternalLink size={13}/></a></td><td>{formatDate(v.publishedAt)}</td><td>{formatNumber(v.views)}</td><td>{formatNumber(v.likes)}</td><td>{formatNumber(v.comments)}</td></tr>)}</tbody></table></div> : <div className="empty-table">YouTube did not return recent public video statistics for this channel.</div>}
         </section>
-        <p className="data-footnote">Data source: official YouTube Data API v3. Recent metrics cover up to the latest 10 uploads, not the channel's full history. Like and comment counts may be unavailable. Historical daily subscriber totals are not provided by this API.</p>
+        <p className="data-footnote">Data source: official YouTube Data API v3. Recent metrics cover up to the latest 25 uploads, not the channel's full history. Like and comment counts may be unavailable. Historical daily subscriber totals are not provided by this API.</p>
       </>}
 
       {!channel && !loading && !error && <section className="glass-panel empty-state"><div className="empty-icon"><BarChart3 size={27}/></div><span className="section-kicker">READY WHEN YOU ARE</span><h3>Your channel intelligence starts here.</h3><p>Enter your own API key and a YouTube channel name, @handle, ID, or URL to load live public statistics and recent video performance.</p><div className="empty-tags"><span><CheckCircle2 size={13}/> Channel metrics</span><span><CheckCircle2 size={13}/> Recent video stats</span><span><CheckCircle2 size={13}/> Engagement insights</span></div></section>}
