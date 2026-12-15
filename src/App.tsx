@@ -811,7 +811,10 @@ function ObservedVideoGrowth({ channel, history }: { channel: ChannelAnalytics; 
     return { video, observations: observations.length, previous, latest, delta, days, perDay: delta != null && days != null ? delta / days : null };
   }), [channel.recentVideos, history]);
   const tracked = rows.filter(row => row.observations >= 2 && row.delta != null);
-  const totalDelta = tracked.length ? tracked.reduce((sum, row) => sum + (row.delta ?? 0), 0) : null;
+  const latestCapture = rows.reduce<string | null>((latest, row) => {
+    const capturedAt = row.latest?.capturedAt ?? null;
+    return capturedAt && (!latest || new Date(capturedAt).getTime() > new Date(latest).getTime()) ? capturedAt : latest;
+  }, null);
   const exportRows = Object.entries(history).flatMap(([videoId, observations]) =>
     observations.map(item => [videoId, item.capturedAt, item.views, item.likes ?? '', item.comments ?? '']));
   return <section className="glass-panel observed-growth-panel">
@@ -821,7 +824,7 @@ function ObservedVideoGrowth({ channel, history }: { channel: ChannelAnalytics; 
     </div>
     <div className="observed-growth-summary">
       <article><span>Videos compared</span><strong>{tracked.length}</strong><small>At least two saved observations</small></article>
-      <article><span>Combined view change</span><strong>{totalDelta == null ? '—' : `${totalDelta > 0 ? '+' : ''}${formatNumber(totalDelta)}`}</strong><small>Across compared videos in this sample</small></article>
+      <article><span>Latest capture</span><strong>{latestCapture ? formatDate(latestCapture) : '—'}</strong><small>Most recent saved lookup</small></article>
       <article><span>Saved observations</span><strong>{rows.reduce((sum, row) => sum + row.observations, 0)}</strong><small>For currently returned videos</small></article>
     </div>
     {rows.length ? <div className="observed-growth-list">
