@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle, BarChart3, Copy, Trash2, CalendarDays, CheckCircle2, ExternalLink, Eye, EyeOff,
   KeyRound, LoaderCircle, MessageCircle, Moon, Search, ShieldCheck, Sun,
-  ThumbsUp, TrendingUp, Users, Video, Activity, Download, ChevronLeft, ChevronRight, Plus, Pencil, Save, X,
+  ThumbsUp, TrendingUp, Users, Video, Activity, Download, ChevronLeft, ChevronRight, Plus, Pencil, Save, X, Lightbulb,
 } from 'lucide-react';
 
 type RecentVideo = {
