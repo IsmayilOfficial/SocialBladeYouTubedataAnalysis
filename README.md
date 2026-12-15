@@ -98,3 +98,10 @@ The key is held in the browser page's React state and sent to the server only fo
 - Displays monthly upload counts for the last six calendar months and links to the five latest dated uploads.
 - Uses only the recent upload sample returned by YouTube (up to 25 videos); months with no returned uploads display zero and do not imply a complete archive.
 - The metrics describe observed publishing activity and are not a recommended or predicted upload schedule.
+
+
+## Upload-day performance comparison
+- Groups recent dated uploads by weekday and displays the sample count and average public views for each day.
+- Highlights the highest average only among weekdays with at least two videos in the returned sample.
+- Uses UTC publication dates for consistent grouping; the recent sample is limited to up to 25 uploads.
+- This is descriptive, not a recommendation or proof that a weekday causes better performance. Small samples and video age can affect averages.
