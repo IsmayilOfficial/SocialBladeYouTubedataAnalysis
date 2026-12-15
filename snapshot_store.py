@@ -35,11 +35,16 @@ def save_snapshot(channel: dict, db_path=None) -> None:
     with closing(_connect(db_path)) as conn:
         with conn:
             conn.execute(
-            """INSERT INTO channel_snapshots
-               (channel_id, channel, subscribers, views, videos)
-               VALUES (?, ?, ?, ?, ?)""",
-            (channel["channel_id"], channel["channel"], channel.get("subscribers"),
-             int(channel.get("views", 0)), int(channel.get("videos", 0))),
+                """INSERT INTO channel_snapshots
+                   (channel_id, channel, subscribers, views, videos)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (
+                    channel["channel_id"],
+                    channel["channel"],
+                    channel.get("subscribers"),
+                    int(channel.get("views", 0)),
+                    int(channel.get("videos", 0)),
+                ),
             )
 
 
@@ -55,7 +60,7 @@ def get_snapshots(channel_id: str, db_path=None):
 
 
 def get_all_snapshots(db_path=None):
-    with _connect(db_path) as conn:
+    with closing(_connect(db_path)) as conn:
         rows = conn.execute(
             """SELECT captured_at, channel_id, channel, subscribers, views, videos
                FROM channel_snapshots ORDER BY captured_at DESC"""
