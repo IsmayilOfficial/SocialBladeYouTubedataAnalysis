@@ -748,14 +748,21 @@ function VideoIdeaGenerator({ channel }: { channel: ChannelAnalytics }) {
 function TitlePatternAnalyzer({ channel }: { channel: ChannelAnalytics }) {
   const analysis = useMemo(() => {
     const groups = [
-      { key: 'question', label: 'Question-led', detail: 'Titles that contain a question mark', test: (title: string) => /\?/.test(title) },
-      { key: 'number', label: 'Number-led', detail: 'Titles that contain a number', test: (title: string) => /\d/.test(title) },
-      { key: 'bracket', label: 'Bracketed', detail: 'Titles using brackets or parentheses', test: (title: string) => /[\[\]()]/.test(title) },
-      { key: 'colon', label: 'Colon or dash', detail: 'Titles structured with a colon or dash', test: (title: string) => /[:—–-]/.test(title) },
-      { key: 'plain', label: 'No marker detected', detail: 'Titles without the patterns above', test: (title: string) => !(/[?]/.test(title) || /\d/.test(title) || /[\[\]()]/.test(title) || /[:—–-]/.test(title)) },
+      { key: 'question', label: 'Question-led', detail: 'Titles that contain a question mark' },
+      { key: 'number', label: 'Number-led', detail: 'Titles that contain a number' },
+      { key: 'bracket', label: 'Bracketed', detail: 'Titles using brackets or parentheses' },
+      { key: 'colon', label: 'Colon or dash', detail: 'Titles structured with a colon or dash' },
+      { key: 'plain', label: 'No marker detected', detail: 'Titles without the patterns above' },
     ];
+    const classifyTitle = (title: string) => {
+      if (/[?]/.test(title)) return 'question';
+      if (/\d/.test(title)) return 'number';
+      if (/[\[\]()]/.test(title)) return 'bracket';
+      if (/[:—–-]/.test(title)) return 'colon';
+      return 'plain';
+    };
     const rows = groups.map(group => {
-      const videos = channel.recentVideos.filter(video => group.test(video.title));
+      const videos = channel.recentVideos.filter(video => classifyTitle(video.title) === group.key);
       const views = videos.map(video => video.views).sort((a, b) => a - b);
       const middle = Math.floor(views.length / 2);
       const medianViews = views.length
