@@ -24,10 +24,26 @@ async function youtubeRequest<T>(
   const response = await fetch(`https://www.googleapis.com/youtube/v3/${endpoint}?${query}`, {
     signal: AbortSignal.timeout(15000),
   });
-  const payload = await response.json() as T & YouTubeApiError;
+  const responseText = await response.text();
+  let payload: (T & YouTubeApiError) | null = null;
+  if (responseText.trim()) {
+    try {
+      payload = JSON.parse(responseText) as T & YouTubeApiError;
+    } catch {
+      throw new Error(
+        response.ok
+          ? 'YouTube returned an unreadable response. Please try again.'
+          : `YouTube returned a non-JSON response (HTTP ${response.status}). Check the API key, API restrictions, and quota.`,
+      );
+    }
+  } else if (!response.ok) {
+    throw new Error(`YouTube returned an empty error response (HTTP ${response.status}). Check the API key, API restrictions, and quota.`);
+  } else {
+    throw new Error('YouTube returned an empty response. Please retry the lookup.');
+  }
 
   if (!response.ok) {
-    const reason = payload.error?.errors?.[0]?.reason ?? '';
+    const reason = payload?.error?.errors?.[0]?.reason ?? '';
     const friendlyErrors: Record<string, string> = {
       keyInvalid: 'The API key is invalid. Check it in Google Cloud.',
       keyExpired: 'The API key has expired. Create a new key.',
@@ -39,7 +55,7 @@ async function youtubeRequest<T>(
     };
     throw new Error(
       friendlyErrors[reason] ??
-      `YouTube API error (HTTP ${response.status}): ${payload.error?.message ?? 'Request denied.'}`,
+      `YouTube API error (HTTP ${response.status}): ${payload?.error?.message ?? 'Request denied.'}`,
     );
   }
 
