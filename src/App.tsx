@@ -70,8 +70,8 @@ function exportChannelCsv(channel: ChannelAnalytics, history: ChannelSnapshot[])
     ...history.map(snapshot => ['snapshot', snapshot.capturedAt, channel.title, '', snapshot.subscribers, snapshot.views, snapshot.videos, '', '', '', '']),
     ...channel.recentVideos.map(video => ['video', '', video.title, video.publishedAt, '', '', '', video.views, video.likes, video.comments, video.url]),
   ];
-  const csv = rows.map(row => row.map(value => csvCell(value)).join(',')).join('\\r\\n');
-  downloadFile(`creatoriq-${channel.channelId}-report.csv`, `\\uFEFF${csv}`, 'text/csv;charset=utf-8');
+  const csv = rows.map(row => row.map(value => csvCell(value)).join(',')).join('\r\n');
+  downloadFile(`creatoriq-${channel.channelId}-report.csv`, `\uFEFF${csv}`, 'text/csv;charset=utf-8');
 }
 
 async function readApiResponse(response: Response): Promise<ApiPayload> {
