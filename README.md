@@ -9,7 +9,10 @@ CreatorIQ is a focused YouTube channel analytics dashboard powered exclusively b
 - Recent video performance for up to the latest 25 uploads: views, likes, comments, average views, average likes, average comments, and recent engagement rate.
 - Relative views comparison for recent uploads.
 - Competitor intelligence: compare 2–5 public channels by subscriber count, lifetime views, video count, average views across up to 25 recent uploads, recent engagement, and latest upload date.
-- Historical growth tracking using browser-local snapshots for subscribers, lifetime views, and video totals.\n- Top-performing recent video ranking based on public views, including per-video engagement where available.\n- Expanded recent video analysis to up to 25 latest uploads.\n- Responsive, premium glass dashboard UI with Dark and Light themes.
+- Historical growth tracking using browser-local snapshots for subscribers, lifetime views, and video totals.
+- Top-performing recent video ranking based on public views, including per-video engagement where available.
+- Expanded recent video analysis to up to 25 latest uploads.
+- Responsive, premium glass dashboard UI with Dark and Light themes.
 
 ## Run locally
 ```bash
