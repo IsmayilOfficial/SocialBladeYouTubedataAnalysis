@@ -105,6 +105,38 @@ function MetricCard({ label, value, detail, icon: Icon }: {
   </article>;
 }
 
+
+function VideoTitleLab({ channelTitle }: { channelTitle: string }) {
+  const [draft, setDraft] = useState('');
+  const title = draft.trim();
+  const characterCount = Array.from(draft).length;
+  const words = title ? title.split(/\s+/).filter(Boolean) : [];
+  const hashtags = (draft.match(/#[^\s#]+/g) ?? []).length;
+  const repeatedPunctuation = /[!?]{2,}|\.{3,}/.test(draft);
+  const checks = [
+    { label: 'YouTube title length', detail: characterCount <= 100 ? `${characterCount} of 100 characters` : `${characterCount - 100} characters over the limit`, pass: characterCount > 0 && characterCount <= 100 },
+    { label: 'Readable word count', detail: `${words.length} ${words.length === 1 ? 'word' : 'words'}`, pass: words.length > 0 },
+    { label: 'Hashtag density', detail: hashtags === 0 ? 'No hashtags' : `${hashtags} ${hashtags === 1 ? 'hashtag' : 'hashtags'}`, pass: hashtags <= 3 },
+    { label: 'Punctuation', detail: repeatedPunctuation ? 'Repeated punctuation detected' : 'No repeated punctuation pattern', pass: !repeatedPunctuation },
+  ];
+  return <section className="glass-panel title-lab-panel">
+    <div className="section-heading"><div><span className="section-kicker">03 / CREATOR WORKSPACE</span><h3>Video Title Lab</h3><p className="muted-copy">Draft a title and preview how it fits before publishing.</p></div><span className="section-note">LIVE TITLE CHECK</span></div>
+    <label className="title-lab-label" htmlFor="video-title-draft">Your video title</label>
+    <input id="video-title-draft" className="title-lab-input" type="text" value={draft} maxLength={140} onChange={event => setDraft(event.target.value)} placeholder="Write or paste a YouTube video title…" />
+    <div className="title-lab-meter"><div className="title-lab-track"><span className={characterCount > 100 ? 'is-over-limit' : ''} style={{width: `${Math.min(characterCount, 100)}%`}} /></div><strong className={characterCount > 100 ? 'is-over-limit' : ''}>{characterCount} / 100</strong></div>
+    <div className="title-lab-grid">
+      <div className="title-lab-preview"><span className="section-kicker">PREVIEW</span><div className="title-lab-video-card">
+        <div className="title-lab-thumb">{channelTitle ? channelTitle.slice(0, 1).toUpperCase() : '▶'}</div>
+        <div className="title-lab-preview-copy"><strong>{title || 'Your video title will appear here'}</strong><small>{channelTitle} · Just now</small></div>
+      </div><p className="title-lab-hint">Text preview only. The actual appearance can vary across YouTube devices and surfaces.</p></div>
+      <div className="title-lab-checks"><span className="section-kicker">QUICK CHECKS</span>{checks.map(check => <div className="title-lab-check" key={check.label}>
+        <span className={check.pass ? 'check-pass' : 'check-note'}>{check.pass ? <CheckCircle2 size={15}/> : <AlertCircle size={15}/>}</span><span><strong>{check.label}</strong><small>{check.detail}</small></span>
+      </div>)}</div>
+    </div>
+    <p className="compare-disclaimer">The 100-character limit reflects YouTube's published video-title limit. Word count, hashtag count, and punctuation checks are simple drafting aids—not ranking factors or predictions of views.</p>
+  </section>;
+}
+
 export default function App() {
   const [apiKey, setApiKey] = useState('');
   const [showApiKey, setShowApiKey] = useState(false);
@@ -464,6 +496,8 @@ export default function App() {
           </div>
           <p className="compare-disclaimer">Only checks description, custom URL, thumbnail, and country fields in the public channel response. Missing metadata may be intentional or unavailable; this panel does not assess branding, SEO, or audience performance.</p>
         </section>
+
+        <VideoTitleLab channelTitle={channel.title} />
 
         <section className="glass-panel signals-panel">
           <div className="section-heading"><div><span className="section-kicker">02 / PERFORMANCE DIAGNOSTICS</span><h3>Channel performance signals</h3></div><span className="section-note">DATA-DRIVEN OBSERVATIONS</span></div>
