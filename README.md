@@ -1,47 +1,47 @@
 # CreatorIQ — YouTube Analytics
 
-A premium analytics workspace modernized from the original SocialBlade YouTube data analysis notebook.
+CreatorIQ is a focused YouTube channel analytics dashboard powered exclusively by the official **YouTube Data API v3**. The old SocialBlade scraping and HTML-inspection workflow has been removed from the web application.
 
 ## Features
-- Dark and Light themes.
-- Subscriber and view trend charts from imported history.
-- Multi-channel comparison and a searchable data explorer.
-- CSV and Excel imports and exports.
-- Live public channel lookup through the official YouTube Data API v3.
-- Channel lookup by channel name, @handle, channel ID, or YouTube channel URL.
-- Clearly labelled synthetic sample data for exploring the dashboard without credentials.
+- Bring your own YouTube Data API v3 key; each user enters their own key at runtime.
+- Search channels by name, @handle, channel ID, or YouTube channel URL.
+- Channel overview: subscribers (when public), lifetime views, video count, average lifetime views per upload, country, channel creation date, and channel metadata.
+- Recent video performance for up to the latest 10 uploads: views, likes, comments, average views, average likes, average comments, and recent engagement rate.
+- Relative views comparison for recent uploads.
+- Responsive, premium dashboard UI.
 
 ## Run locally
 ```bash
-python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
-pip install -r requirements.txt
-streamlit run app.py
-```
+npm install
+npm run dev
+``
+Open the local URL shown by Vite (normally http://localhost:3000).
 
-## Live YouTube lookup
-The web app includes a **Your YouTube API key** field. Every visitor can paste their own key and look up a public channel using its name, `@handle`, channel ID, or YouTube URL. The key stays in page memory, is sent only to the server for the lookup, is not written to disk or logged, and is not stored in the repository. It is cleared when the page is reloaded.
+For a production build:
+```bash
+npm run lint
+npm run build
+npm start
+``
 
-1. Open [Google Cloud Console](https://console.cloud.google.com/) and select or create a project.
-2. Enable **YouTube Data API v3** for that project.
-3. Create an API key. Restrict it to the YouTube Data API where practical.
-4. Start CreatorIQ, open **Live channel lookup**, and enter the key in the password field in the sidebar.
-5. Search using a channel name, `@handle`, channel ID, or supported YouTube channel URL.
+## Set up your YouTube API key
+1. Open [Google Cloud Console](https://console.cloud.google.com/apis/credentials).
+2. Select or create a Google Cloud project.
+3. Enable **YouTube Data API v3** in API Library.
+4. Create an API key and restrict it to YouTube Data API v3 where practical.
+5. Open CreatorIQ, paste the key into **Your YouTube API key**, enter a channel reference, and click **Analyze channel**.
 
-The key is entered at runtime and is not stored in the repository. Never commit API keys to Git.
+The key is held in the browser page's React state and sent to the server only for the lookup. It is not written to local storage, cookies, a database, logs, or the Git repository. Reloading the page clears the key. Never commit API keys or send them in public issues.
 
-## Import format
-Recommended columns: `date`, `channel`, `subscribers`, `views`, and `videos`. Common aliases such as `subscriber_count`, `view_count`, and `video_count` are recognized.
+## Statistics and limitations
+- Channel totals come from YouTube's public channel statistics.
+- Recent video metrics cover up to the latest 10 uploads returned by the channel's uploads playlist.
+- Likes and comments can be unavailable when the channel or video disables/hides them.
+- Subscriber counts may be hidden by the channel owner.
+- YouTube Data API v3 does not provide historical daily subscriber or view totals. The dashboard does not invent historical trends or forecasts.
+- Channel-name search uses the YouTube Search endpoint, which consumes more quota than lookup by @handle or channel ID. Prefer an exact @handle or channel URL when possible.
+- API quota and availability are controlled by Google Cloud and the key owner's project.
 
-## Important data notes
-- Sample data is synthetic and explicitly labelled as sample data.
-- Live API lookups return current public channel totals. Each successful lookup is saved to a local SQLite database, so repeated visits build a history of snapshots and trend charts. The YouTube Data API itself does not provide historical daily totals.
-- The SQLite database is created locally as `creatoriq.db` and is excluded from Git. Set `CREATORIQ_DB_PATH` to choose another path. Temporary hosting filesystems may be reset during redeployment.
-- This app does not scrape Social Blade. The original notebook's direct request was blocked by Cloudflare (HTTP 1020).
-- Subscriber counts may be hidden by a channel owner; in that case the app displays **Hidden**.
-
-## Validation
-GitHub Actions compiles the app and runs unit tests for YouTube channel reference parsing and API key validation.
-
-## Project origin
-CreatorIQ preserves the original project's goal—understanding YouTube channel performance—while turning the notebook experiment into an interactive application.
+## Security notes
+- Keep API keys private. If a key was exposed in a screenshot, chat, or public repository, revoke it and create a replacement.
+- Restrict the key to YouTube Data API v3 and, for deployed applications, configure suitable application restrictions for your hosting setup.
