@@ -72,8 +72,8 @@ function exportChannelCsv(channel: ChannelAnalytics, history: ChannelSnapshot[])
     ...history.map(snapshot => ['snapshot', snapshot.capturedAt, channel.title, '', snapshot.subscribers, snapshot.views, snapshot.videos, '', '', '', '']),
     ...channel.recentVideos.map(video => ['video', '', video.title, video.publishedAt, '', '', '', video.views, video.likes, video.comments, video.url]),
   ];
-  const csv = rows.map(row => row.map(value => csvCell(value)).join(',')).join('\r\n');
-  downloadFile(`creatoriq-${channel.channelId}-report.csv`, `\uFEFF${csv}`, 'text/csv;charset=utf-8');
+              const csv = rows.map(row => row.map(value => csvCell(value)).join(',')).join('\r\n');
+              downloadFile(\`creatoriq-\${channel?.channelId ?? 'channel'}-history.csv\`, \`\uFEFF\${csv}\`, 'text/csv;charset=utf-8');
 }
 
 async function readApiResponse(response: Response): Promise<ApiPayload> {
@@ -841,8 +841,8 @@ function ObservedVideoGrowth({ channel, history }: { channel: ChannelAnalytics; 
       <span>Snapshots are saved only in this browser. Comparisons use the two latest successful lookups for each video; they are observed changes over the actual elapsed interval, not predictions.</span>
       <button type="button" className="export-button" onClick={() => {
         const csvRows = [['videoId','capturedAt','views','likes','comments'], ...exportRows];
-        const csv = csvRows.map(row => row.map(value => csvCell(value)).join(',')).join('\\r\\n');
-        downloadFile(`creatoriq-${channel.channelId}-video-observations.csv`, `\\uFEFF${csv}`, 'text/csv;charset=utf-8');
+        const csv = csvRows.map(row => row.map(value => csvCell(value)).join(',')).join('\r\n');
+        downloadFile(\`creatoriq-\${channel.channelId}-video-observations.csv\`, \`\uFEFF\${csv}\`, 'text/csv;charset=utf-8');
       }} disabled={!exportRows.length}><Download size={13}/> Export observations</button>
     </div>
     <p className="compare-disclaimer">YouTube Data API v3 returns current public lifetime counters, not private daily analytics. This tracker can only measure the difference between snapshots captured after you use CreatorIQ; it cannot recover views between lookups or for videos outside the returned recent-upload sample. Counts can occasionally change due to YouTube adjustments or removals.</p>
@@ -1388,8 +1388,8 @@ export default function App() {
                 ['capturedAt','subscribers','lifetimeViews','publishedVideos'],
                 ...channelHistory.map(snapshot => [snapshot.capturedAt, snapshot.subscribers ?? '', snapshot.views, snapshot.videos]),
               ];
-              const csv = rows.map(row => row.map(value => csvCell(value)).join(',')).join('\\r\\n');
-              downloadFile(`creatoriq-${channel?.channelId ?? 'channel'}-history.csv`, `\\uFEFF${csv}`, 'text/csv;charset=utf-8');
+              const csv = rows.map(row => row.map(value => csvCell(value)).join(',')).join('\r\n');
+              downloadFile(\`creatoriq-\${channel?.channelId ?? 'channel'}-history.csv\`, \`\uFEFF\${csv}\`, 'text/csv;charset=utf-8');
             }} disabled={!channelHistory.length}><Download size={13}/> Export history</button>
           </div>
           {visibleChannelHistory.length >= 2 ? <div className="history-content">
