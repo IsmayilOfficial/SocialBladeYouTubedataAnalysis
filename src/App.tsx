@@ -110,9 +110,9 @@ function VideoTitleLab({ channelTitle }: { channelTitle: string }) {
   const [draft, setDraft] = useState('');
   const title = draft.trim();
   const characterCount = Array.from(draft).length;
-  const words = title ? title.split(/\\s+/).filter(Boolean) : [];
-  const hashtags = (draft.match(/#[^\\s#]+/g) ?? []).length;
-  const repeatedPunctuation = /[!?]{2,}|\\.{3,}/.test(draft);
+  const words = title ? title.split(/\s+/).filter(Boolean) : [];
+  const hashtags = (draft.match(/#[^\s#]+/g) ?? []).length;
+  const repeatedPunctuation = /[!?]{2,}|\.{3,}/.test(draft);
   const checks = [
     { label: 'YouTube title length', detail: characterCount <= 100 ? `${characterCount} of 100 characters` : `${characterCount - 100} characters over the limit`, pass: characterCount > 0 && characterCount <= 100 },
     { label: 'Readable word count', detail: `${words.length} ${words.length === 1 ? 'word' : 'words'}`, pass: words.length > 0 },
