@@ -63,8 +63,10 @@ def normalize(df):
 
 st.sidebar.markdown('<div class="eyebrow">CREATOR INTELLIGENCE</div>',unsafe_allow_html=True)
 st.sidebar.title("CreatorIQ")
-page=st.sidebar.radio("Workspace",["Overview","Channel comparison","Data explorer","About"],label_visibility="collapsed")
+page=st.sidebar.radio("Workspace",["Overview","Live channel lookup","Channel comparison","Data explorer","About"],label_visibility="collapsed")
 st.sidebar.divider()
+st.sidebar.caption("LIVE YOUTUBE DATA")
+api_key=st.sidebar.text_input("YouTube Data API key",type="password",help="Used only for requests during this session. Do not paste it into public files or commit it to GitHub.")
 st.sidebar.caption("YOUR DATA")
 upload=st.sidebar.file_uploader("Import CSV or Excel",type=["csv","xlsx"])
 if upload:
@@ -101,7 +103,43 @@ c2.metric("Views",f"{views:,}")
 c3.metric("Channels tracked",f"{data['channel'].nunique():,}")
 c4.metric("Videos (latest)",f"{videos:,}")
 st.write("")
-if page=="Overview":
+
+if page=="Live channel lookup":
+    from youtube_api import get_channel, YouTubeAPIError
+    st.subheader("Live YouTube channel lookup")
+    st.caption("Fetches current public channel statistics using the official YouTube Data API v3.")
+    reference=st.text_input("Channel name, @handle, channel ID, or YouTube URL",placeholder="https://www.youtube.com/@YouTube")
+    if st.button("Fetch channel statistics",type="primary",disabled=not bool(api_key.strip() and reference.strip())):
+        try:
+            st.session_state["creatoriq_live_channel"]=get_channel(reference,api_key)
+            st.session_state.pop("creatoriq_live_error",None)
+        except YouTubeAPIError as exc:
+            st.session_state["creatoriq_live_error"]=str(exc)
+            st.session_state.pop("creatoriq_live_channel",None)
+    if st.session_state.get("creatoriq_live_error"):
+        st.error(st.session_state["creatoriq_live_error"])
+    live=st.session_state.get("creatoriq_live_channel")
+    if live:
+        if live.get("thumbnail"):
+            st.image(live["thumbnail"],width=88)
+        st.markdown(f"### [{live['channel']}]({live['channel_url']})")
+        if live.get("description"):
+            st.caption(live["description"][:500])
+        m1,m2,m3=st.columns(3)
+        m1.metric("Subscribers", "Hidden" if live["subscribers"] is None else f"{live['subscribers']:,}")
+        m2.metric("Total views",f"{live['views']:,}")
+        m3.metric("Videos",f"{live['videos']:,}")
+        st.write({"Channel ID":live["channel_id"],"Country":live["country"],"Created":live["published_at"][:10] if live["published_at"] else "Unknown","Custom URL":live["custom_url"] or "Not provided"})
+        st.info("These are current channel totals, not historical daily snapshots. YouTube does not provide historical subscriber/view series through this endpoint.")
+        snapshot=pd.DataFrame([{"date":pd.Timestamp.now().date(),"channel":live["channel"],"subscribers":live["subscribers"] or 0,"views":live["views"],"videos":live["videos"],"channel_id":live["channel_id"]}])
+        st.download_button("Download this snapshot (CSV)",snapshot.to_csv(index=False).encode("utf-8"),"youtube-channel-snapshot.csv","text/csv")
+    else:
+        st.markdown("**How to get an API key**")
+        st.markdown("""1. Open [Google Cloud Console](https://console.cloud.google.com/).
+2. Create or select a project and enable **YouTube Data API v3**.
+3. Create an API key, then paste it in the sidebar. Restrict the key to the YouTube Data API where practical.""")
+        st.caption("Your API key is held in the app session and is not written to the repository.")
+elif page=="Overview":
     left,right=st.columns([1.7,1])
     with left:
         st.markdown('<div class="panel">',unsafe_allow_html=True)
@@ -115,7 +153,7 @@ if page=="Overview":
         st.markdown('<div class="panel">',unsafe_allow_html=True)
         st.subheader("Views over time")
         fig=px.area(data,x="date",y="views",color="channel")
-        fig.update_layout(template="plotly_dark",paper_bgcolor="rgba(0,0,0,0)",plot_bgcolor="rgba(0,0,0,0)",margin=dict(l=0,r=0,t=15,b=0),legend_title_text="",xaxis_title="",yaxis_title="Views")
+        fig.update_layout(template=plotly_template,paper_bgcolor="rgba(0,0,0,0)",plot_bgcolor="rgba(0,0,0,0)",margin=dict(l=0,r=0,t=15,b=0),legend_title_text="",xaxis_title="",yaxis_title="Views")
         st.plotly_chart(fig,use_container_width=True)
         st.markdown('</div>',unsafe_allow_html=True)
     st.write("")
@@ -150,10 +188,10 @@ else:
 
     **Data sources**
     - Import a CSV or Excel export containing a date and channel metrics.
-    - Connect an official YouTube Data API integration in a future iteration.
+    - Look up current public channel statistics with the official YouTube Data API v3 from the Live channel lookup page.
     - Sample data is synthetic and is labelled as such; it is never presented as live YouTube data.
 
     **Expected columns**: `date`, `channel`, `subscribers`, `views`, and `videos`.
-    Column aliases such as `subscriber_count` and `view_count` are also recognized.
+    Column aliases such as `subscriber_count` and `view_count` are also recognized. Live API lookups return current totals only; historical time series require collected snapshots or an imported history file.
     """)
 st.caption("CreatorIQ · Sample figures are illustrative unless you import your own dataset. Not affiliated with YouTube or Social Blade.")
