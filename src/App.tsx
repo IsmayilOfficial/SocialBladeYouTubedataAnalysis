@@ -156,6 +156,23 @@ export default function App() {
   );
   const channelHistory = channel ? snapshotHistory[channel.channelId] ?? [] : [];
 
+  const topicPatterns = useMemo(() => {
+    if (!channel) return [];
+    const stopWords = new Set(['about','after','again','also','been','before','being','best','could','from','have','here','into','just','more','most','over','some','than','that','their','there','these','they','this','those','through','under','very','what','when','where','which','while','with','would','your','you','the','and','for','are','was','were','will','how','why','who','what','not','but','out','all','new','one','our','its','get','has','his','her','she','him','can','day','video','videos']);
+    const counts = new Map<string, { count: number; views: number }>();
+    channel.recentVideos.forEach(video => {
+      const terms = new Set(video.title.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []);
+      terms.forEach(term => {
+        if (stopWords.has(term) || /^\d+$/.test(term)) return;
+        const item = counts.get(term) ?? { count: 0, views: 0 };
+        item.count += 1; item.views += video.views; counts.set(term, item);
+      });
+    });
+    return [...counts.entries()].filter(([, item]) => item.count >= 2)
+      .map(([term, item]) => ({ term, count: item.count, averageViews: Math.round(item.views / item.count) }))
+      .sort((x, y) => y.averageViews - x.averageViews || y.count - x.count).slice(0, 6);
+  }, [channel]);
+
   const performanceSignals = useMemo(() => {
     if (!channel) return [];
     const signals: { label: string; value: string; detail: string; tone: 'positive' | 'neutral' | 'caution' }[] = [];
@@ -354,6 +371,14 @@ export default function App() {
             <span className="signal-label">{signal.label}</span><strong>{signal.value}</strong><p>{signal.detail}</p>
           </article>)}</div>
           <p className="compare-disclaimer">Descriptive indicators calculated from public YouTube data. These are not predictions, industry benchmarks, or an official YouTube channel score.</p>
+        </section>
+
+        <section className="glass-panel topic-panel">
+          <div className="section-heading"><div><span className="section-kicker">03 / CONTENT STRATEGY</span><h3>Topic patterns in recent titles</h3></div><span className="section-note">TITLE-BASED DISCOVERY</span></div>
+          {topicPatterns.length ? <div className="topic-grid">{topicPatterns.map(topic => <article className="topic-card" key={topic.term}>
+            <span className="topic-frequency">{topic.count} matching uploads</span><strong>{topic.term}</strong><span>Average views: {formatNumber(topic.averageViews)}</span>
+          </article>)}</div> : <div className="history-empty"><Activity size={22}/><strong>No repeated title topics detected yet.</strong><span>Patterns appear when a word occurs in at least two of the recent video titles returned by YouTube.</span></div>}
+          <p className="compare-disclaimer">Exploratory keyword patterns from video titles only. They do not analyze video transcripts, thumbnails, audience intent, or semantic topic meaning. A repeated word is not proof that a topic caused higher views.</p>
         </section>
 
         <section className="glass-panel history-panel">
