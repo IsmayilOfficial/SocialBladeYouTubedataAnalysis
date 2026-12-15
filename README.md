@@ -157,3 +157,10 @@ The key is held in the browser page's React state and sent to the server only fo
 - Ranks up to five videos by combined likes and comments per 1,000 views when both public counts are available.
 - Uses separate eligible samples for likes and comments; hidden metrics are excluded rather than treated as zero.
 - Rates use current public lifetime counts, do not adjust for video age or impressions, and are not private YouTube Analytics engagement metrics or predictions.
+
+
+## Video Growth & Performance Analyzer
+- Calculates lifetime views per elapsed day for recent videos with valid upload dates.
+- Shows sample median and mean rates and ranks the highest and lowest age-adjusted rates.
+- Uses only the public video counts and upload dates already loaded for the channel.
+- This is a lifetime-average rate, not measured daily view velocity, a forecast, or private YouTube Analytics data.
