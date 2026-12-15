@@ -72,11 +72,18 @@ function parseChannelReference(reference: string):
   if (input.startsWith('@')) return { kind: 'handle', value: input.slice(1) };
   if (channelIdPattern.test(input)) return { kind: 'id', value: input };
 
-  if (/^(https?:\/\/)?(www\.|m\.)?youtube\.com\//i.test(input)) {
+  // Treat URL-shaped input as a URL and reject spoofed hosts/schemes instead of
+  // silently falling back to a YouTube channel-name search.
+  const looksLikeUrl = input.includes('://')
+    || /^(?:www\\.|m\\.)?youtube\\.com\\//i.test(input)
+    || /^[a-z0-9.-]+\\.[a-z]{2,}\\//i.test(input);
+  if (looksLikeUrl) {
     try {
       const parsed = new URL(input.includes('://') ? input : `https://${input}`);
       const allowedHosts = ['youtube.com', 'www.youtube.com', 'm.youtube.com'];
-      if (!allowedHosts.includes(parsed.hostname.toLowerCase()) || parsed.username || parsed.password) {
+      if (!['http:', 'https:'].includes(parsed.protocol)
+        || !allowedHosts.includes(parsed.hostname.toLowerCase())
+        || parsed.username || parsed.password) {
         return { error: 'Use a valid youtube.com channel URL.' };
       }
       const parts = parsed.pathname.split('/').filter(Boolean);
