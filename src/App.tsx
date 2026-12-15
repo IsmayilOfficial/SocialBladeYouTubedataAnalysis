@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  AlertCircle, BarChart3, CalendarDays, CheckCircle2, ExternalLink, Eye, EyeOff,
+  AlertCircle, BarChart3, Copy, Trash2, CalendarDays, CheckCircle2, ExternalLink, Eye, EyeOff,
   KeyRound, LoaderCircle, MessageCircle, Moon, Search, ShieldCheck, Sun,
   ThumbsUp, TrendingUp, Users, Video, Activity, Download,
 } from 'lucide-react';
@@ -134,6 +134,70 @@ function VideoTitleLab({ channelTitle }: { channelTitle: string }) {
       </div>)}</div>
     </div>
     <p className="compare-disclaimer">The 100-character limit reflects YouTube's published video-title limit. Word count, hashtag count, and punctuation checks are simple drafting aids—not ranking factors or predictions of views.</p>
+  </section>;
+}
+
+
+
+function VideoDescriptionLab() {
+  const [draft, setDraft] = useState(() => {
+    try { return window.localStorage.getItem('creatoriq-video-description-draft') ?? ''; }
+    catch { return ''; }
+  });
+  const [copyMessage, setCopyMessage] = useState('');
+  useEffect(() => {
+    try { window.localStorage.setItem('creatoriq-video-description-draft', draft); }
+    catch { /* Storage may be disabled; editing still works for this session. */ }
+  }, [draft]);
+
+  const trimmed = draft.trim();
+  const characterCount = Array.from(draft).length;
+  const words = trimmed ? trimmed.split(/\s+/).filter(Boolean).length : 0;
+  const paragraphs = trimmed ? trimmed.split(/\n\s*\n/).filter(Boolean).length : 0;
+  const links = draft.match(/https?:\/\/[^\s]+/gi) ?? [];
+  const hashtags = draft.match(/#[^\s#]+/g) ?? [];
+  const hasCallToAction = /\b(subscribe|comment|share|follow|watch|visit|download|join)\b/i.test(draft);
+
+  async function copyDraft() {
+    if (!trimmed) return;
+    try {
+      await navigator.clipboard.writeText(draft);
+      setCopyMessage('Copied to clipboard');
+    } catch {
+      setCopyMessage('Clipboard access is unavailable in this browser');
+    }
+  }
+
+  return <section className="glass-panel description-lab-panel">
+    <div className="section-heading">
+      <div><span className="section-kicker">04 / CREATOR WORKSPACE</span><h3>Video Description Lab</h3><p className="muted-copy">Write, structure, and review a description before you publish.</p></div>
+      <span className="section-note">LOCAL DRAFT</span>
+    </div>
+    <label className="description-lab-label" htmlFor="video-description-draft">Your video description</label>
+    <textarea id="video-description-draft" className="description-lab-input" value={draft} maxLength={5000} onChange={event => { setDraft(event.target.value); setCopyMessage(''); }} placeholder="Start with a clear summary of your video…\n\nAdd useful links, chapters, credits, and a call to action where relevant." />
+    <div className="description-lab-toolbar">
+      <div className="description-lab-meter"><div className="description-lab-track"><span style={{width: `${Math.min(characterCount / 5000 * 100, 100)}%`}} /></div><strong>{characterCount.toLocaleString()} / 5,000</strong></div>
+      <div className="description-lab-actions">
+        <button type="button" className="export-button" onClick={() => { setDraft(''); setCopyMessage('Draft cleared'); }} disabled={!draft}><Trash2 size={13}/> Clear</button>
+        <button type="button" className="export-button" onClick={() => void copyDraft()} disabled={!trimmed}><Copy size={13}/> Copy description</button>
+      </div>
+    </div>
+    {copyMessage && <p className="description-lab-feedback" role="status">{copyMessage}</p>}
+    <div className="description-lab-stats">
+      <article><span>Words</span><strong>{words.toLocaleString()}</strong></article>
+      <article><span>Paragraphs</span><strong>{paragraphs}</strong></article>
+      <article><span>Links</span><strong>{links.length}</strong></article>
+      <article><span>Hashtags</span><strong>{hashtags.length}</strong></article>
+    </div>
+    <div className="description-lab-review">
+      <span className="section-kicker">STRUCTURE REVIEW</span>
+      <div className="description-lab-review-grid">
+        <div><span className={paragraphs >= 2 ? 'check-pass' : 'check-note'}>{paragraphs >= 2 ? <CheckCircle2 size={15}/> : <AlertCircle size={15}/>}</span><span><strong>Paragraph structure</strong><small>{paragraphs === 0 ? 'Add a description to begin' : paragraphs === 1 ? 'One paragraph detected' : `${paragraphs} paragraphs detected`}</small></span></div>
+        <div><span className={hasCallToAction ? 'check-pass' : 'check-note'}>{hasCallToAction ? <CheckCircle2 size={15}/> : <AlertCircle size={15}/>}</span><span><strong>Call to action</strong><small>{hasCallToAction ? 'A common action phrase was found' : 'Consider whether a next step is useful'}</small></span></div>
+        <div><span className="check-pass"><CheckCircle2 size={15}/></span><span><strong>Links and hashtags</strong><small>{links.length} links · {hashtags.length} hashtags detected</small></span></div>
+      </div>
+    </div>
+    <p className="compare-disclaimer">Your draft is saved only in this browser's local storage. It is not sent to CreatorIQ or YouTube, and it never changes a published video. Counts and structure checks are writing aids—not SEO scores or predictions of performance.</p>
   </section>;
 }
 
@@ -498,6 +562,7 @@ export default function App() {
         </section>
 
         <VideoTitleLab channelTitle={channel.title} />
+        <VideoDescriptionLab />
 
         <section className="glass-panel signals-panel">
           <div className="section-heading"><div><span className="section-kicker">02 / PERFORMANCE DIAGNOSTICS</span><h3>Channel performance signals</h3></div><span className="section-note">DATA-DRIVEN OBSERVATIONS</span></div>
