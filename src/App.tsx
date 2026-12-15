@@ -745,6 +745,7 @@ function VideoIdeaGenerator({ channel }: { channel: ChannelAnalytics }) {
 
 function TitlePatternAnalyzer({ channel }: { channel: ChannelAnalytics }) {
   const analysis = useMemo(() => {
+    const groups = [
       { key: 'question', label: 'Question-led', detail: 'Titles that contain a question mark', test: (title: string) => /\?/.test(title) },
       { key: 'number', label: 'Number-led', detail: 'Titles that contain a number', test: (title: string) => /\d/.test(title) },
       { key: 'bracket', label: 'Bracketed', detail: 'Titles using brackets or parentheses', test: (title: string) => /[\[\]()]/.test(title) },
