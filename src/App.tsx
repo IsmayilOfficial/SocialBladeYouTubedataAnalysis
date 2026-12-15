@@ -203,7 +203,16 @@ export default function App() {
     const latestAge = datedVideos.length
       ? Math.max(0, (Date.now() - new Date(datedVideos[0].publishedAt!).getTime()) / 86400000)
       : null;
-    return { datedVideos, months, maxMonthCount: Math.max(...months.map(month => month.count), 1), medianGap, latestAge };
+    const weekdayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const weekdayStats = weekdayNames.map((day, weekday) => {
+      const videos = datedVideos.filter(video => new Date(video.publishedAt!).getUTCDay() === weekday);
+      return { day, count: videos.length, averageViews: videos.length ? Math.round(videos.reduce((sum, video) => sum + video.views, 0) / videos.length) : 0 };
+    });
+    const eligibleDays = weekdayStats.filter(day => day.count >= 2);
+    const strongestDay = eligibleDays.length
+      ? [...eligibleDays].sort((left, right) => right.averageViews - left.averageViews)[0]
+      : null;
+    return { datedVideos, months, maxMonthCount: Math.max(...months.map(month => month.count), 1), medianGap, latestAge, weekdayStats, strongestDay, maxWeekdayViews: Math.max(...weekdayStats.map(day => day.averageViews), 1) };
   }, [channel]);
 
   const performanceSignals = useMemo(() => {
@@ -427,6 +436,19 @@ export default function App() {
                 <div className="rhythm-month-track"><span style={{height: `${Math.max(5, month.count / publishingRhythm.maxMonthCount * 100)}%`}} /></div>
                 <strong>{month.count}</strong><small>{month.label}</small>
               </div>)}
+            </div>
+            <div className="weekday-insights">
+              <div className="weekday-heading"><div><span className="section-kicker">UPLOAD DAY BREAKDOWN</span><strong>Average views by weekday</strong></div>
+                {publishingRhythm.strongestDay && <span className="weekday-highlight">Highest sampled average: {publishingRhythm.strongestDay.day}</span>}
+              </div>
+              <div className="weekday-grid">
+                {publishingRhythm.weekdayStats.map(day => <article className={publishingRhythm.strongestDay?.day === day.day ? 'weekday-card weekday-best' : 'weekday-card'} key={day.day}>
+                  <div className="weekday-bar-track"><span style={{height: `${Math.max(4, day.averageViews / publishingRhythm.maxWeekdayViews * 100)}%`}} /></div>
+                  <strong>{day.day}</strong><span>{day.count} {day.count === 1 ? 'video' : 'videos'}</span>
+                  <small>{day.count ? `${formatNumber(day.averageViews)} avg views` : 'No sample'}</small>
+                </article>)}
+              </div>
+              <p className="compare-disclaimer">A weekday is highlighted only when at least two sampled uploads fall on that day. Averages from small samples can vary widely and do not establish the best time to publish.</p>
             </div>
             <div className="rhythm-recent">
               <span className="section-kicker">LATEST DATED UPLOADS</span>
