@@ -216,6 +216,100 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  app.post('/api/youtube/channel', async (req, res) => {
+    const { apiKey, reference } = req.body as { apiKey?: unknown; reference?: unknown };
+    if (typeof apiKey !== 'string' || !apiKey.trim()) {
+      return res.status(400).json({ error: 'Paste your YouTube Data API key first.' });
+    }
+    if (typeof reference !== 'string' || !reference.trim()) {
+      return res.status(400).json({ error: 'Enter a channel name, @handle, channel ID, or YouTube URL.' });
+    }
+
+    const input = reference.trim();
+    const channelIdPattern = /^UC[\\w-]{20,}$/;
+    let lookup: { kind: 'id' | 'handle' | 'search'; value: string };
+    try {
+      if (input.startsWith('@')) {
+        lookup = { kind: 'handle', value: input.slice(1) };
+      } else if (input.includes('://') || /^(www\\.)?(m\\.)?youtube\\.com\\//i.test(input)) {
+        const candidate = input.includes('://') ? input : `https://${input}`;
+        const parsed = new URL(candidate);
+        const allowedHosts = ['youtube.com', 'www.youtube.com', 'm.youtube.com'];
+        if (!['http:', 'https:'].includes(parsed.protocol) || !allowedHosts.includes(parsed.hostname.toLowerCase()) || parsed.username || parsed.password) {
+          return res.status(400).json({ error: 'Use a valid youtube.com channel URL, channel ID, or @handle.' });
+        }
+        const parts = parsed.pathname.split('/').filter(Boolean);
+        if (parts[0] === 'channel' && parts[1] && channelIdPattern.test(parts[1])) lookup = { kind: 'id', value: parts[1] };
+        else if (parts[0]?.startsWith('@') && parts[0].length > 1) lookup = { kind: 'handle', value: parts[0].slice(1) };
+        else if ((parts[0] === 'c' || parts[0] === 'user') && parts[1]) lookup = { kind: 'search', value: parts[1] };
+        else return res.status(400).json({ error: 'URL must identify a channel, for example youtube.com/@handle or youtube.com/channel/UC…' });
+      } else if (channelIdPattern.test(input)) {
+        lookup = { kind: 'id', value: input };
+      } else {
+        lookup = { kind: 'search', value: input };
+      }
+    } catch {
+      return res.status(400).json({ error: 'Invalid YouTube channel reference.' });
+    }
+
+    const key = apiKey.trim();
+    const apiRequest = async (endpoint: string, params: Record<string, string>) => {
+      const query = new URLSearchParams({ ...params, key });
+      const response = await fetch(`https://www.googleapis.com/youtube/v3/${endpoint}?${query}`, {
+        signal: AbortSignal.timeout(12000),
+      });
+      const payload = await response.json() as any;
+      if (!response.ok) {
+        const reason = payload?.error?.errors?.[0]?.reason || '';
+        const messages: Record<string, string> = {
+          keyInvalid: 'The API key is invalid. Check the key in Google Cloud.',
+          keyExpired: 'The API key has expired. Create a replacement key.',
+          quotaExceeded: 'The YouTube API daily quota has been reached. Try again after it resets.',
+          dailyLimitExceeded: 'The YouTube API daily quota has been reached. Try again after it resets.',
+          accessNotConfigured: 'Enable YouTube Data API v3 for the Google Cloud project linked to this key.',
+          ipRefererBlocked: 'This API key is restricted to another IP address or website. Review its restrictions in Google Cloud.',
+          API_KEY_SERVICE_BLOCKED: 'This key is not allowed to use YouTube Data API v3. Review API restrictions.',
+        };
+        throw new Error(messages[reason] || `YouTube API error (HTTP ${response.status}): ${payload?.error?.message || 'Request denied. Check API enablement and key restrictions.'}`);
+      }
+      return payload;
+    };
+
+    try {
+      let channelLookup = lookup;
+      if (lookup.kind === 'search') {
+        const search = await apiRequest('search', { part: 'snippet', type: 'channel', q: lookup.value, maxResults: '1' });
+        const foundId = search?.items?.[0]?.id?.channelId;
+        if (!foundId) return res.status(404).json({ error: `No YouTube channel found for "${lookup.value}". Try its exact @handle or channel URL.` });
+        channelLookup = { kind: 'id', value: foundId };
+      }
+      const params = channelLookup.kind === 'handle'
+        ? { part: 'snippet,statistics', forHandle: channelLookup.value }
+        : { part: 'snippet,statistics', id: channelLookup.value };
+      const result = await apiRequest('channels', params);
+      const item = result?.items?.[0];
+      if (!item) return res.status(404).json({ error: 'Channel not found, or its public details are unavailable.' });
+      const stats = item.statistics || {};
+      return res.json({ channel: {
+        channelId: item.id,
+        title: item.snippet?.title || 'Unknown channel',
+        description: item.snippet?.description || '',
+        channelUrl: `https://www.youtube.com/channel/${item.id}`,
+        thumbnail: item.snippet?.thumbnails?.high?.url || item.snippet?.thumbnails?.default?.url || null,
+        subscribers: stats.hiddenSubscriberCount || stats.subscriberCount == null ? null : Number(stats.subscriberCount),
+        views: Number(stats.viewCount || 0),
+        videos: Number(stats.videoCount || 0),
+        country: item.snippet?.country || null,
+        publishedAt: item.snippet?.publishedAt || null,
+      }});
+    } catch (err) {
+      const message = err instanceof Error && err.name === 'TimeoutError'
+        ? 'YouTube did not respond in time. Check your connection and try again.'
+        : err instanceof Error ? err.message : 'YouTube lookup failed.';
+      return res.status(502).json({ error: message });
+    }
+  });
+
   app.post('/api/parse', (req, res) => {
     const { html, baseUrl } = req.body as { html?: unknown; baseUrl?: unknown };
     if (typeof html !== 'string' || html.trim().length === 0) {
