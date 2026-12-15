@@ -142,3 +142,11 @@ The key is held in the browser page's React state and sent to the server only fo
 - Saves the draft in the current browser's local storage so it remains available after a reload on that browser.
 - Copy and clear controls operate locally. Draft text is not sent to the CreatorIQ server or YouTube and does not modify published videos.
 - These are lightweight writing aids, not SEO scores, ranking signals, or predictions of views.
+
+
+## Channel Milestone Tracker
+- Lets viewers set personal targets for public subscriber totals, lifetime channel views, and published video count.
+- Shows current totals, progress percentage, remaining amount, and a reached state when a target is met.
+- Stores goals locally in the browser and isolates them by channel ID. Goals are not uploaded or shared.
+- Handles channels with hidden subscriber counts without fabricating a value; view and video totals remain available from the public channel response.
+- Uses the latest returned totals only. It does not forecast growth or estimate goal completion dates.
