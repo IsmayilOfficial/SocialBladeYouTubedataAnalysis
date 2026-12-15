@@ -159,8 +159,30 @@ The key is held in the browser page's React state and sent to the server only fo
 - Rates use current public lifetime counts, do not adjust for video age or impressions, and are not private YouTube Analytics engagement metrics or predictions.
 
 
+## Content Strategy Analyzer
+- Extracts repeated two- and three-word phrases from titles in the latest public upload sample.
+- Compares each phrase group's median lifetime views with the median across the full returned sample.
+- Shows public likes-plus-comments per 1,000 views only where both counts are visible.
+- Links back to matching uploads so each observation can be checked against its source videos.
+- Phrase comparisons require at least two matching uploads. They are exploratory title-based signals, not semantic topic analysis, search-demand estimates, causal conclusions, or forecasts. Views are lifetime totals and are not adjusted for video age.
+
+
+## Channel Health Score
+- Adds a transparent 0–100 CreatorIQ public-data readiness indicator.
+- Breaks the score into recent activity, publishing consistency, public profile completeness, engagement data visibility, and locally saved historical tracking.
+- Shows category-level point contributions and the largest available improvement opportunity.
+- Uses only public channel/video fields and saved snapshots; no additional YouTube API calls.
+- This is a documented product heuristic, not an official YouTube metric, creator-quality rating, or growth prediction. Hidden interaction counts are treated as unavailable.
+
+
 ## Video Growth & Performance Analyzer
 - Calculates lifetime views per elapsed day for recent videos with valid upload dates.
 - Shows sample median and mean rates and ranks the highest and lowest age-adjusted rates.
-- Uses only the public video counts and upload dates already loaded for the channel.
+- Uses only public video counts and upload dates already loaded for the channel.
 - This is a lifetime-average rate, not measured daily view velocity, a forecast, or private YouTube Analytics data.
+
+## Smart Content Calendar
+- Add, edit, and delete content ideas or planned uploads with a date, format (long-form, Shorts, or Live), status, and private notes.
+- Browse a month grid, select a day, see its planned items, and review the next upcoming ideas and uploads.
+- Calendar items are saved in the current browser's local storage. They are not synced across devices, sent to CreatorIQ, or published/scheduled on YouTube.
+- The calendar is a planning workspace and does not imply access to YouTube Studio scheduling or private channel analytics.
