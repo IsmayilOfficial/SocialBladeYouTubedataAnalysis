@@ -54,7 +54,7 @@ def _parse_channel_reference(value: str) -> tuple[str, str]:
         if parts[0].startswith("@"):
             return "forHandle", parts[0][1:]
         if parts[0] in {"c", "user"} and len(parts) > 1:
-            return "forHandle", parts[1]
+            return "search", parts[1]
         raise YouTubeAPIError("Use a channel URL such as youtube.com/@handle or youtube.com/channel/UC…")
     if value.startswith("UC") and re.fullmatch(r"UC[\w-]{20,}", value):
         return "id", value
