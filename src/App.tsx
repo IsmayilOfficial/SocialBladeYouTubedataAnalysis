@@ -775,9 +775,8 @@ function TitlePatternAnalyzer({ channel }: { channel: ChannelAnalytics }) {
     </div>
     {analysis.total ? <div className="title-pattern-grid">
       {analysis.rows.map(row => {
-        const comparable = row.count >= 2 && row.medianViews != null && analysis.sampleMedian != null;
-        const difference = comparable && analysis.sampleMedian > 0
-          ? ((row.medianViews! / analysis.sampleMedian) - 1) * 100
+        const difference = row.count >= 2 && row.medianViews != null && analysis.sampleMedian != null && analysis.sampleMedian > 0
+          ? ((row.medianViews / analysis.sampleMedian) - 1) * 100
           : null;
         return <article className="title-pattern-card" key={row.key}>
           <div className="title-pattern-card-top"><strong>{row.label}</strong><span>{row.count} {row.count === 1 ? 'video' : 'videos'}</span></div>
