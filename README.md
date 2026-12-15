@@ -33,7 +33,8 @@ Recommended columns: `date`, `channel`, `subscribers`, `views`, and `videos`. Co
 
 ## Important data notes
 - Sample data is synthetic and explicitly labelled as sample data.
-- Live API lookups return current public channel totals. The YouTube Data API does not provide historical daily subscriber/view series through this channel endpoint; use imported historical exports or collect snapshots over time for trend charts.
+- Live API lookups return current public channel totals. Each successful lookup is saved to a local SQLite database, so repeated visits build a history of snapshots and trend charts. The YouTube Data API itself does not provide historical daily totals.
+- The SQLite database is created locally as `creatoriq.db` and is excluded from Git. Set `CREATORIQ_DB_PATH` to choose another path. Temporary hosting filesystems may be reset during redeployment.
 - This app does not scrape Social Blade. The original notebook's direct request was blocked by Cloudflare (HTTP 1020).
 - Subscriber counts may be hidden by a channel owner; in that case the app displays **Hidden**.
 
