@@ -156,6 +156,48 @@ export default function App() {
   );
   const channelHistory = channel ? snapshotHistory[channel.channelId] ?? [] : [];
 
+  const topicPatterns = useMemo(() => {
+    if (!channel) return [];
+    const stopWords = new Set(['about','after','again','also','been','before','being','best','could','from','have','here','into','just','more','most','over','some','than','that','their','there','these','they','this','those','through','under','very','what','when','where','which','while','with','would','your','you','the','and','for','are','was','were','will','how','why','who','what','not','but','out','all','new','one','our','its','get','has','his','her','she','him','can','day','video','videos']);
+    const counts = new Map<string, { count: number; views: number }>();
+    channel.recentVideos.forEach(video => {
+      const terms = new Set(video.title.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []);
+      terms.forEach(term => {
+        if (stopWords.has(term) || /^\d+$/.test(term)) return;
+        const item = counts.get(term) ?? { count: 0, views: 0 };
+        item.count += 1; item.views += video.views; counts.set(term, item);
+      });
+    });
+    return [...counts.entries()].filter(([, item]) => item.count >= 2)
+      .map(([term, item]) => ({ term, count: item.count, averageViews: Math.round(item.views / item.count) }))
+      .sort((x, y) => y.averageViews - x.averageViews || y.count - x.count).slice(0, 6);
+  }, [channel]);
+
+  const performanceSignals = useMemo(() => {
+    if (!channel) return [];
+    const signals: { label: string; value: string; detail: string; tone: 'positive' | 'neutral' | 'caution' }[] = [];
+    const recent = channel.averageRecentViews;
+    const lifetime = channel.averageViewsPerVideo;
+    if (recent != null && lifetime != null && lifetime > 0) {
+      const ratio = recent / lifetime;
+      signals.push({ label: 'Recent reach vs. lifetime average', value: `${Math.round(ratio * 100)}% of baseline`, detail: ratio >= 1.15 ? 'Recent uploads average above the channel lifetime views-per-upload baseline.' : ratio <= 0.85 ? 'Recent uploads average below the channel lifetime views-per-upload baseline.' : 'Recent uploads are broadly aligned with the lifetime views-per-upload baseline.', tone: ratio >= 1.15 ? 'positive' : ratio <= 0.85 ? 'caution' : 'neutral' });
+    } else signals.push({ label: 'Recent reach vs. lifetime average', value: 'Not enough data', detail: 'Both recent views and a non-zero lifetime average are needed.', tone: 'neutral' });
+    signals.push(channel.recentEngagementRate != null
+      ? { label: 'Public engagement observed', value: `${channel.recentEngagementRate}%`, detail: 'Likes plus comments divided by views across the returned recent uploads; not a universal quality score.', tone: 'neutral' }
+      : { label: 'Public engagement observed', value: 'Unavailable', detail: 'Not enough public likes, comments, or views were returned.', tone: 'neutral' });
+    const dates = channel.recentVideos.map(video => video.publishedAt ? new Date(video.publishedAt).getTime() : NaN).filter(Number.isFinite).sort((x, y) => y - x);
+    if (dates.length >= 2) {
+      const gaps = dates.slice(0, -1).map((date, index) => (date - dates[index + 1]) / 86400000);
+      const averageGap = gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length;
+      signals.push({ label: 'Recent publishing interval', value: `~${averageGap < 1 ? '<1' : Math.round(averageGap)} days`, detail: `Average interval across ${dates.length} dated uploads in the recent sample.`, tone: averageGap <= 14 ? 'positive' : 'neutral' });
+    } else signals.push({ label: 'Recent publishing interval', value: 'Not enough data', detail: 'At least two recent uploads with publication dates are needed.', tone: 'neutral' });
+    if (channelHistory.length >= 2) {
+      const delta = channelHistory[channelHistory.length - 1].views - channelHistory[0].views;
+      signals.push({ label: 'Views since first saved snapshot', value: `${delta >= 0 ? '+' : ''}${formatNumber(delta)}`, detail: `Change across ${channelHistory.length} browser-local snapshots, not a daily growth estimate.`, tone: delta > 0 ? 'positive' : delta < 0 ? 'caution' : 'neutral' });
+    } else signals.push({ label: 'Saved history comparison', value: 'Building baseline', detail: 'Run another lookup later to compare against the first saved snapshot.', tone: 'neutral' });
+    return signals;
+  }, [channel, channelHistory]);
+
   const analyzeCompetitors = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const references = [...new Set(competitorReferences.split(/[\n,;]+/).map(value => value.trim()).filter(Boolean))];
@@ -321,6 +363,22 @@ export default function App() {
             <MetricCard label="Videos published" value={formatNumber(channel.videos)} detail="Total public uploads" icon={Video}/>
             <MetricCard label="Average views / video" value={formatNumber(channel.averageViewsPerVideo)} detail="Lifetime views ÷ uploads" icon={TrendingUp}/>
           </div>
+        </section>
+
+        <section className="glass-panel signals-panel">
+          <div className="section-heading"><div><span className="section-kicker">02 / PERFORMANCE DIAGNOSTICS</span><h3>Channel performance signals</h3></div><span className="section-note">DATA-DRIVEN OBSERVATIONS</span></div>
+          <div className="signals-grid">{performanceSignals.map(signal => <article className={`signal-card signal-${signal.tone}`} key={signal.label}>
+            <span className="signal-label">{signal.label}</span><strong>{signal.value}</strong><p>{signal.detail}</p>
+          </article>)}</div>
+          <p className="compare-disclaimer">Descriptive indicators calculated from public YouTube data. These are not predictions, industry benchmarks, or an official YouTube channel score.</p>
+        </section>
+
+        <section className="glass-panel topic-panel">
+          <div className="section-heading"><div><span className="section-kicker">03 / CONTENT STRATEGY</span><h3>Topic patterns in recent titles</h3></div><span className="section-note">TITLE-BASED DISCOVERY</span></div>
+          {topicPatterns.length ? <div className="topic-grid">{topicPatterns.map(topic => <article className="topic-card" key={topic.term}>
+            <span className="topic-frequency">{topic.count} matching uploads</span><strong>{topic.term}</strong><span>Average views: {formatNumber(topic.averageViews)}</span>
+          </article>)}</div> : <div className="history-empty"><Activity size={22}/><strong>No repeated title topics detected yet.</strong><span>Patterns appear when a word occurs in at least two of the recent video titles returned by YouTube.</span></div>}
+          <p className="compare-disclaimer">Exploratory keyword patterns from video titles only. They do not analyze video transcripts, thumbnails, audience intent, or semantic topic meaning. A repeated word is not proof that a topic caused higher views.</p>
         </section>
 
         <section className="glass-panel history-panel">
