@@ -6,6 +6,7 @@ import {
   FileCode,
   Globe,
   Link2,
+  KeyRound,
   Play,
   Search,
   Table as TableIcon,
@@ -56,6 +57,15 @@ function downloadTableAsCsv(table: ParsedTable) {
 
 export default function App() {
   const [url, setUrl] = useState('https://socialblade.com/youtube/');
+  const [youtubeApiKey, setYoutubeApiKey] = useState('');
+  const [channelReference, setChannelReference] = useState('');
+  const [youtubeLoading, setYoutubeLoading] = useState(false);
+  const [youtubeError, setYoutubeError] = useState<string | null>(null);
+  const [youtubeChannel, setYoutubeChannel] = useState<{
+    channelId: string; title: string; description: string; channelUrl: string;
+    thumbnail: string | null; subscribers: number | null; views: number; videos: number;
+    country: string | null; publishedAt: string | null;
+  } | null>(null);
   const [userAgent, setUserAgent] = useState(USER_AGENT_PRESETS[0].value);
   const [htmlInput, setHtmlInput] = useState(ORIGINAL_CAPTURED_HTML);
   const [analysis, setAnalysis] = useState<ParsedAnalysis | null>(null);
@@ -112,6 +122,29 @@ export default function App() {
   useEffect(() => {
     void runParse(ORIGINAL_CAPTURED_HTML, 'https://socialblade.com/youtube/', 'inspector');
   }, []);
+
+  const handleYoutubeLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setYoutubeLoading(true);
+    setYoutubeError(null);
+    setYoutubeChannel(null);
+    try {
+      const res = await fetch('/api/youtube/channel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey: youtubeApiKey, reference: channelReference }),
+      });
+      const data = await res.json() as { channel?: typeof youtubeChannel; error?: string };
+      if (!res.ok || !data.channel) {
+        throw new Error(data.error || `YouTube lookup failed (HTTP ${res.status}).`);
+      }
+      setYoutubeChannel(data.channel);
+    } catch (err) {
+      setYoutubeError(err instanceof Error ? err.message : 'YouTube lookup failed.');
+    } finally {
+      setYoutubeLoading(false);
+    }
+  };
 
   const handleLiveFetch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -225,6 +258,58 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+        <section className="rounded-xl border border-indigo-200 bg-white p-5 shadow-xs">
+          <div className="mb-4 flex items-start gap-3">
+            <div className="rounded-lg bg-indigo-50 p-2 text-indigo-700"><KeyRound className="h-5 w-5" /></div>
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">Live YouTube channel analytics</h2>
+              <p className="mt-1 text-sm text-slate-600">Each user can enter their own YouTube Data API v3 key and look up public channel statistics.</p>
+            </div>
+          </div>
+          <form onSubmit={handleYoutubeLookup} className="grid gap-3 md:grid-cols-[1fr_1.2fr_auto]">
+            <div>
+              <label htmlFor="youtube-api-key" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500">Your YouTube API key</label>
+              <input id="youtube-api-key" type="password" autoComplete="off" required value={youtubeApiKey}
+                onChange={(e) => setYoutubeApiKey(e.target.value)}
+                placeholder="Paste your API key"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none" />
+            </div>
+            <div>
+              <label htmlFor="youtube-channel-reference" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500">Channel name, @handle, ID or URL</label>
+              <input id="youtube-channel-reference" required value={channelReference}
+                onChange={(e) => setChannelReference(e.target.value)}
+                placeholder="e.g. @YouTube or youtube.com/@YouTube"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none" />
+            </div>
+            <div className="flex items-end">
+              <button type="submit" disabled={youtubeLoading || !youtubeApiKey.trim() || !channelReference.trim()}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50 md:w-auto">
+                <Search className="h-4 w-4" />{youtubeLoading ? 'Checking...' : 'Analyze channel'}
+              </button>
+            </div>
+          </form>
+          <p className="mt-2 text-xs text-slate-500">The key is used only for this lookup, kept in this page's memory, and is not saved to this app or GitHub. Enable YouTube Data API v3 in Google Cloud and restrict the key to that API.</p>
+          {youtubeError && <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{youtubeError}</div>}
+          {youtubeChannel && (
+            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div className="flex items-start gap-3">
+                {youtubeChannel.thumbnail && <img src={youtubeChannel.thumbnail} alt="" className="h-14 w-14 rounded-full object-cover" />}
+                <div className="min-w-0">
+                  <a href={youtubeChannel.channelUrl} target="_blank" rel="noreferrer" className="font-semibold text-indigo-700 hover:underline">{youtubeChannel.title}</a>
+                  <p className="mt-1 text-xs text-slate-500">Channel ID: {youtubeChannel.channelId}</p>
+                  {youtubeChannel.description && <p className="mt-2 max-w-3xl text-sm text-slate-600">{youtubeChannel.description.slice(0, 360)}</p>}
+                </div>
+              </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                <div className="rounded-lg bg-white p-3"><div className="text-xs text-slate-500">Subscribers</div><div className="mt-1 text-xl font-semibold text-slate-900">{youtubeChannel.subscribers === null ? 'Hidden' : youtubeChannel.subscribers.toLocaleString()}</div></div>
+                <div className="rounded-lg bg-white p-3"><div className="text-xs text-slate-500">Total views</div><div className="mt-1 text-xl font-semibold text-slate-900">{youtubeChannel.views.toLocaleString()}</div></div>
+                <div className="rounded-lg bg-white p-3"><div className="text-xs text-slate-500">Videos</div><div className="mt-1 text-xl font-semibold text-slate-900">{youtubeChannel.videos.toLocaleString()}</div></div>
+              </div>
+              <p className="mt-3 text-xs text-slate-500">{youtubeChannel.country || 'Country not provided'}{youtubeChannel.publishedAt ? ` · Created ${new Date(youtubeChannel.publishedAt).toLocaleDateString()}` : ''}</p>
+            </div>
+          )}
+        </section>
+
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
           <form onSubmit={handleLiveFetch} className="space-y-4">
             <div className="grid gap-4 md:grid-cols-3">

@@ -1,4 +1,4 @@
-name: Python validation
+name: Application validation
 
 on:
   push:
@@ -7,18 +7,32 @@ on:
     branches: [master]
 
 jobs:
-  validate:
+  validate-python:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install dependencies
+      - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-      - name: Compile application
+      - name: Compile Python application
         run: python -m compileall -q app.py youtube_api.py snapshot_store.py tests
-      - name: Run unit tests
+      - name: Run Python unit tests
         run: python -m unittest discover -s tests -v
+
+  validate-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install web dependencies
+        run: npm install
+      - name: Type-check web application
+        run: npm run lint
+      - name: Build web application
+        run: npm run build

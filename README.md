@@ -20,6 +20,8 @@ streamlit run app.py
 ```
 
 ## Live YouTube lookup
+The web app includes a **Your YouTube API key** field. Every visitor can paste their own key and look up a public channel using its name, `@handle`, channel ID, or YouTube URL. The key stays in page memory, is sent only to the server for the lookup, is not written to disk or logged, and is not stored in the repository. It is cleared when the page is reloaded.
+
 1. Open [Google Cloud Console](https://console.cloud.google.com/) and select or create a project.
 2. Enable **YouTube Data API v3** for that project.
 3. Create an API key. Restrict it to the YouTube Data API where practical.
