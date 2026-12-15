@@ -167,6 +167,12 @@ The key is held in the browser page's React state and sent to the server only fo
 - Phrase comparisons require at least two matching uploads. They are exploratory title-based signals, not semantic topic analysis, search-demand estimates, causal conclusions, or forecasts. Views are lifetime totals and are not adjusted for video age.
 
 
+## Smart Alerts
+- Detect new uploads by comparing recent public video IDs when the channel is refreshed in the app.
+- Track public subscriber and total-view milestones, with separate toggles for upload and milestone alerts.
+- Keep a compact in-app alert history saved locally per channel.
+- The first load establishes a baseline; alerts do not run in the background and do not send email, push notifications, or access private YouTube Analytics.
+
 ## Channel Health Score
 - Adds a transparent 0–100 CreatorIQ public-data readiness indicator.
 - Breaks the score into recent activity, publishing consistency, public profile completeness, engagement data visibility, and locally saved historical tracking.
