@@ -377,6 +377,115 @@ function ChannelHealthScore({ channel, snapshots }: { channel: ChannelAnalytics;
 }
 
 
+
+
+type CreatorAlert = { id: string; kind: 'upload' | 'subscribers' | 'views'; title: string; detail: string; createdAt: string };
+type SmartAlertState = {
+  initialized: boolean;
+  alerts: CreatorAlert[];
+  seenVideoIds: string[];
+  nextSubscriberMilestone: number | null;
+  nextViewMilestone: number | null;
+  newUploadAlerts: boolean;
+  milestoneAlerts: boolean;
+};
+function nextAlertMilestone(value: number | null, step: number): number | null {
+  return value == null ? null : (Math.floor(value / step) + 1) * step;
+}
+
+function SmartAlerts({ channel }: { channel: ChannelAnalytics }) {
+  const storageKey = 'creatoriq.smartAlerts.v1.' + channel.channelId;
+  const [state, setState] = useState<SmartAlertState>(() => {
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      if (saved) return JSON.parse(saved) as SmartAlertState;
+    } catch { /* Start with a clean alert state when storage cannot be read. */ }
+    return {
+      initialized: false, alerts: [], seenVideoIds: [],
+      nextSubscriberMilestone: null, nextViewMilestone: null,
+      newUploadAlerts: true, milestoneAlerts: true,
+    };
+  });
+
+  useEffect(() => {
+    const currentIds = channel.recentVideos.map(video => video.videoId);
+    setState(previous => {
+      if (!previous.initialized) {
+        return {
+          ...previous, initialized: true, seenVideoIds: currentIds,
+          nextSubscriberMilestone: nextAlertMilestone(channel.subscribers, 1000),
+          nextViewMilestone: nextAlertMilestone(channel.views, channel.views < 100000 ? 10000 : 100000),
+        };
+      }
+      const createdAt = new Date().toISOString();
+      const newAlerts: CreatorAlert[] = [];
+      if (previous.newUploadAlerts && previous.seenVideoIds.length) {
+        const unseen = channel.recentVideos.filter(video => !previous.seenVideoIds.includes(video.videoId));
+        if (unseen.length) {
+          const latest = unseen[0];
+          newAlerts.push({
+            id: 'upload-' + latest.videoId, kind: 'upload', title: 'New upload detected',
+            detail: latest.title + (unseen.length > 1 ? ' · +' + (unseen.length - 1) + ' more new uploads' : ''),
+            createdAt,
+          });
+        }
+      }
+      let nextSubscribers = previous.nextSubscriberMilestone;
+      if (previous.milestoneAlerts && channel.subscribers != null && nextSubscribers != null && channel.subscribers >= nextSubscribers) {
+        newAlerts.push({
+          id: 'subscribers-' + nextSubscribers, kind: 'subscribers', title: 'Subscriber milestone reached',
+          detail: 'Public subscriber count reached ' + formatNumber(nextSubscribers) + '.',
+          createdAt,
+        });
+        while (nextSubscribers <= channel.subscribers) nextSubscribers += 1000;
+      }
+      let nextViews = previous.nextViewMilestone;
+      if (previous.milestoneAlerts && nextViews != null && channel.views >= nextViews) {
+        newAlerts.push({
+          id: 'views-' + nextViews, kind: 'views', title: 'View milestone reached',
+          detail: 'Public channel views reached ' + formatNumber(nextViews) + '.',
+          createdAt,
+        });
+        const step = channel.views < 100000 ? 10000 : 100000;
+        while (nextViews <= channel.views) nextViews += step;
+      }
+      const existingIds = new Set(previous.alerts.map(alert => alert.id));
+      const uniqueAlerts = newAlerts.filter(alert => !existingIds.has(alert.id));
+      return {
+        ...previous,
+        alerts: [...uniqueAlerts, ...previous.alerts].slice(0, 30),
+        seenVideoIds: currentIds,
+        nextSubscriberMilestone: nextSubscribers,
+        nextViewMilestone: nextViews,
+      };
+    });
+  }, [channel.channelId, channel.recentVideos, channel.subscribers, channel.views]);
+
+  useEffect(() => {
+    try { window.localStorage.setItem(storageKey, JSON.stringify(state)); }
+    catch { /* In-app alerts still work for this session if storage is unavailable. */ }
+  }, [storageKey, state]);
+
+  const updateToggle = (key: 'newUploadAlerts' | 'milestoneAlerts', value: boolean) => {
+    setState(previous => ({ ...previous, [key]: value }));
+  };
+
+  return <section className="glass-panel smart-alerts-panel">
+    <div className="section-heading"><div><span className="section-kicker">CHANNEL MONITORING</span><h3>Smart Alerts</h3><p className="muted-copy">Keep an eye on new uploads and public channel milestones.</p></div><span className="smart-alert-count"><AlertCircle size={15}/>{state.alerts.length}</span></div>
+    <div className="smart-alert-settings">
+      <label><input type="checkbox" checked={state.newUploadAlerts} onChange={event => updateToggle('newUploadAlerts', event.target.checked)}/><span><strong>New upload alerts</strong><small>Compare recent video IDs on each channel refresh</small></span></label>
+      <label><input type="checkbox" checked={state.milestoneAlerts} onChange={event => updateToggle('milestoneAlerts', event.target.checked)}/><span><strong>Channel milestone alerts</strong><small>Track public subscriber and total-view thresholds</small></span></label>
+    </div>
+    <div className="smart-alert-list-heading"><strong>Recent alerts</strong>{state.alerts.length > 0 && <button type="button" onClick={() => setState(previous => ({ ...previous, alerts: [] }))}><Trash2 size={12}/> Clear all</button>}</div>
+    {state.alerts.length ? <div className="smart-alert-list">{state.alerts.slice(0, 8).map(alert => <article className="smart-alert-item" key={alert.id}>
+      <span className={'smart-alert-icon alert-' + alert.kind}>{alert.kind === 'upload' ? <Video size={15}/> : <CheckCircle2 size={15}/>}</span>
+      <div><strong>{alert.title}</strong><p>{alert.detail}</p><small>{new Date(alert.createdAt).toLocaleString()}</small></div>
+    </article>)}</div> : <div className="smart-alert-empty"><Activity size={20}/><strong>No new alerts</strong><span>New uploads and reached milestones will appear here after your next channel refresh.</span></div>}
+    <p className="compare-disclaimer">Alerts are generated only when this channel is loaded in CreatorIQ. They are stored in this browser; no background monitoring, email, push notification, or private YouTube Analytics access is used. The first load creates a baseline and does not alert for existing uploads.</p>
+  </section>;
+}
+
+
 function ContentStrategyAnalyzer({ channel }: { channel: ChannelAnalytics }) {
   const analysis = useMemo(() => {
     const stopWords = new Set([
@@ -972,6 +1081,7 @@ export default function App() {
         <VideoDescriptionLab />
         <ChannelMilestoneTracker key={channel.channelId} channel={channel} />
         <EngagementBreakdownAnalyzer channel={channel} />
+        <SmartAlerts key={channel.channelId} channel={channel} />
 
         <section className="glass-panel signals-panel">
           <div className="section-heading"><div><span className="section-kicker">02 / PERFORMANCE DIAGNOSTICS</span><h3>Channel performance signals</h3></div><span className="section-note">DATA-DRIVEN OBSERVATIONS</span></div>
