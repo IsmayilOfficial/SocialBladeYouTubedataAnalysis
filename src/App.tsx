@@ -21,6 +21,8 @@ type ChannelAnalytics = {
 type ApiPayload = { channel?: ChannelAnalytics; error?: string };
 type ChannelSnapshot = { capturedAt: string; subscribers: number | null; views: number; videos: number };
 type SnapshotHistory = Record<string, ChannelSnapshot[]>;
+type VideoObservation = { capturedAt: string; views: number; likes: number | null; comments: number | null };
+type VideoSnapshotHistory = Record<string, Record<string, VideoObservation[]>>;
 
 function TrendLine({ title, values, formatter }: { title: string; values: number[]; formatter: (value: number) => string }) {
   const max = Math.max(...values, 1);
@@ -794,6 +796,57 @@ function TitlePatternAnalyzer({ channel }: { channel: ChannelAnalytics }) {
 }
 
 
+function ObservedVideoGrowth({ channel, history }: { channel: ChannelAnalytics; history: Record<string, VideoObservation[]> }) {
+  const rows = useMemo(() => channel.recentVideos.map(video => {
+    const observations = [...(history[video.videoId] ?? [])]
+      .filter(item => Number.isFinite(new Date(item.capturedAt).getTime()))
+      .sort((a, b) => new Date(a.capturedAt).getTime() - new Date(b.capturedAt).getTime());
+    const previous = observations.length >= 2 ? observations[observations.length - 2] : null;
+    const latest = observations.length ? observations[observations.length - 1] : null;
+    const elapsedMs = previous && latest
+      ? new Date(latest.capturedAt).getTime() - new Date(previous.capturedAt).getTime()
+      : 0;
+    const delta = previous && latest ? latest.views - previous.views : null;
+    const days = elapsedMs > 0 ? elapsedMs / 86400000 : null;
+    return { video, observations: observations.length, previous, latest, delta, days, perDay: delta != null && days != null ? delta / days : null };
+  }), [channel.recentVideos, history]);
+  const tracked = rows.filter(row => row.observations >= 2 && row.delta != null);
+  const totalDelta = tracked.length ? tracked.reduce((sum, row) => sum + (row.delta ?? 0), 0) : null;
+  const exportRows = Object.entries(history).flatMap(([videoId, observations]) =>
+    observations.map(item => [videoId, item.capturedAt, item.views, item.likes ?? '', item.comments ?? '']));
+  return <section className="glass-panel observed-growth-panel">
+    <div className="section-heading">
+      <div><span className="section-kicker">VIDEO INTELLIGENCE / LOCAL SNAPSHOTS</span><h3>Observed Video Growth</h3><p className="muted-copy">See how public video counters changed between your successful channel lookups.</p></div>
+      <span className="section-note">{tracked.length} VIDEOS WITH COMPARISONS</span>
+    </div>
+    <div className="observed-growth-summary">
+      <article><span>Videos compared</span><strong>{tracked.length}</strong><small>At least two saved observations</small></article>
+      <article><span>Combined view change</span><strong>{totalDelta == null ? '—' : `${totalDelta > 0 ? '+' : ''}${formatNumber(totalDelta)}`}</strong><small>Across compared videos in this sample</small></article>
+      <article><span>Saved observations</span><strong>{rows.reduce((sum, row) => sum + row.observations, 0)}</strong><small>For currently returned videos</small></article>
+    </div>
+    {rows.length ? <div className="observed-growth-list">
+      {rows.map(({ video, observations, previous, latest, delta, days, perDay }) => <article className="observed-growth-row" key={video.videoId}>
+        {video.thumbnail ? <img src={video.thumbnail} alt="" /> : <span className="observed-growth-thumb"><Video size={17}/></span>}
+        <div className="observed-growth-copy"><a href={video.url} target="_blank" rel="noreferrer">{video.title}<ExternalLink size={11}/></a><small>{observations} saved {observations === 1 ? 'observation' : 'observations'}{previous && latest ? ` · ${formatDate(previous.capturedAt)} → ${formatDate(latest.capturedAt)}` : ' · Baseline recorded'}</small></div>
+        <div className="observed-growth-values">
+          <strong className={delta == null ? '' : delta > 0 ? 'is-positive' : delta < 0 ? 'is-negative' : ''}>{delta == null ? 'Building baseline' : `${delta > 0 ? '+' : ''}${formatNumber(delta)} views`}</strong>
+          <small>{perDay == null || days == null ? 'Run another lookup later' : `${perDay > 0 ? '+' : ''}${formatNumber(Math.round(perDay))} views/day observed over ${days < 1 ? `${Math.max(1, Math.round(days * 24))}h` : `${days.toFixed(1)}d`}`}</small>
+        </div>
+      </article>)}
+    </div> : <div className="history-empty"><Activity size={22}/><strong>No recent videos are available to track.</strong><span>Load a channel with public recent uploads to start saving video counters.</span></div>}
+    <div className="observed-growth-footer">
+      <span>Snapshots are saved only in this browser. Comparisons use the two latest successful lookups for each video; they are observed changes over the actual elapsed interval, not predictions.</span>
+      <button type="button" className="export-button" onClick={() => {
+        const csvRows = [['videoId','capturedAt','views','likes','comments'], ...exportRows];
+        const csv = csvRows.map(row => row.map(value => csvCell(value)).join(',')).join('\\r\\n');
+        downloadFile(`creatoriq-${channel.channelId}-video-observations.csv`, `\\uFEFF${csv}`, 'text/csv;charset=utf-8');
+      }} disabled={!exportRows.length}><Download size={13}/> Export observations</button>
+    </div>
+    <p className="compare-disclaimer">YouTube Data API v3 returns current public lifetime counters, not private daily analytics. This tracker can only measure the difference between snapshots captured after you use CreatorIQ; it cannot recover views between lookups or for videos outside the returned recent-upload sample. Counts can occasionally change due to YouTube adjustments or removals.</p>
+  </section>;
+}
+
+
 function DataCoveragePanel({ channel, snapshots }: { channel: ChannelAnalytics; snapshots: ChannelSnapshot[] }) {
   const coverage = useMemo(() => {
     const videos = channel.recentVideos;
@@ -862,6 +915,7 @@ export default function App() {
   const [compareLoading, setCompareLoading] = useState(false);
   const [compareError, setCompareError] = useState<string | null>(null);
   const [snapshotHistory, setSnapshotHistory] = useState<SnapshotHistory>({});
+  const [videoSnapshotHistory, setVideoSnapshotHistory] = useState<VideoSnapshotHistory>({});
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [selectedVideoIds, setSelectedVideoIds] = useState<string[]>([]);
   const [historyRange, setHistoryRange] = useState<'7d' | '30d' | '90d' | 'all'>('all');
@@ -870,6 +924,8 @@ export default function App() {
     try {
       const saved = window.localStorage.getItem('creatoriq.channelSnapshots.v1');
       if (saved) setSnapshotHistory(JSON.parse(saved) as SnapshotHistory);
+      const savedVideos = window.localStorage.getItem('creatoriq.videoSnapshots.v1');
+      if (savedVideos) setVideoSnapshotHistory(JSON.parse(savedVideos) as VideoSnapshotHistory);
     } catch { /* Browser storage may be unavailable; live analytics still work. */ }
     finally { setHistoryLoaded(true); }
   }, []);
@@ -879,6 +935,12 @@ export default function App() {
     try { window.localStorage.setItem('creatoriq.channelSnapshots.v1', JSON.stringify(snapshotHistory)); }
     catch { /* Storage quota or privacy settings must not block channel lookups. */ }
   }, [snapshotHistory, historyLoaded]);
+
+  useEffect(() => {
+    if (!historyLoaded) return;
+    try { window.localStorage.setItem('creatoriq.videoSnapshots.v1', JSON.stringify(videoSnapshotHistory)); }
+    catch { /* Storage limits must not block live channel analysis. */ }
+  }, [videoSnapshotHistory, historyLoaded]);
 
   useEffect(() => {
     setSelectedVideoIds(channel ? channel.recentVideos.slice(0, 2).map(video => video.videoId) : []);
@@ -891,11 +953,21 @@ export default function App() {
   };
 
   const recordSnapshot = (item: ChannelAnalytics) => {
+    const capturedAt = new Date().toISOString();
     setSnapshotHistory(previous => {
       const next = [...(previous[item.channelId] ?? []), {
-        capturedAt: new Date().toISOString(), subscribers: item.subscribers, views: item.views, videos: item.videos,
+        capturedAt, subscribers: item.subscribers, views: item.views, videos: item.videos,
       }];
       return { ...previous, [item.channelId]: next.slice(-180) };
+    });
+    setVideoSnapshotHistory(previous => {
+      const channelHistory = { ...(previous[item.channelId] ?? {}) };
+      item.recentVideos.forEach(video => {
+        const observations = [...(channelHistory[video.videoId] ?? [])];
+        observations.push({ capturedAt, views: video.views, likes: video.likes, comments: video.comments });
+        channelHistory[video.videoId] = observations.slice(-50);
+      });
+      return { ...previous, [item.channelId]: channelHistory };
     });
   };
 
@@ -1376,6 +1448,8 @@ export default function App() {
           </> : <div className="history-empty"><Activity size={22}/><strong>More recent video data is needed.</strong><span>At least three uploads with a non-zero median view count are needed to compare relative reach.</span></div>}
           <p className="compare-disclaimer">This is a descriptive comparison against the median of up to 25 recent uploads. It does not adjust for video age, topic, format, impressions, or promotion, and does not explain why a video received more or fewer views. A high or low position is not a quality judgment.</p>
         </section>
+
+        <ObservedVideoGrowth channel={channel} history={videoSnapshotHistory[channel.channelId] ?? {}} />
 
         <section className="glass-panel video-compare-panel">
           <div className="section-heading"><div><span className="section-kicker">05 / VIDEO INTELLIGENCE</span><h3>Video Comparison Studio</h3><p className="muted-copy">Choose two to four uploads to compare their public metrics side by side.</p></div><span className="count-chip">{comparedVideos.length} / 4 SELECTED</span></div>
