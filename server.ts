@@ -193,7 +193,7 @@ async function startServer() {
         }>('playlistItems', {
           part: 'snippet,contentDetails',
           playlistId: uploadsPlaylistId,
-          maxResults: '10',
+          maxResults: '25',
         }, key);
 
         const videoItems = (playlist.items ?? [])

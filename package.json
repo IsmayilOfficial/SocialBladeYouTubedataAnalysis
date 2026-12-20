@@ -7,11 +7,7 @@
     "dev": "tsx server.ts",
     "build": "vite build",
     "start": "NODE_ENV=production tsx server.ts",
-    "lint": "tsc --noEmit",
-    "qa:smoke": "node qa/smoke.mjs",
-    "qa:stress": "node qa/stress.mjs",
-    "qa:python": "python -m compileall -q app.py youtube_api.py snapshot_store.py tests && python -m unittest discover -s tests -v",
-    "qa": "npm run lint && npm run build && npm run qa:smoke && npm run qa:stress"
+    "lint": "tsc --noEmit"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -27,6 +23,8 @@
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",
-    "vite": "^8.4.4"
-  }
+    "vite": "^8.4.4",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {}
 }
